@@ -1,0 +1,31 @@
+OK    Nuovo: sessione nuova
+OK    Trova dopo Nuovo: finestra aperta
+OK    Trova dopo Nuovo trova nel documento nuovo ('beta')
+OK    Apri chiude la finestra Trova del documento precedente
+OK    Trova dopo Apri: finestra aperta
+OK    Trova dopo Apri trova nel documento aperto ('due')
+OK    Data e ora inserita ('uno due tresabato 28 novembre 2026')
+OK    Simbolo € inserito
+FALLITO Annulla toglie solo il simbolo
+OK    Imposta pagina propone la voce Personalizzato
+OK    OK su Personalizzato non cambia le dimensioni (500x700)
+OK    A4 scelto dall'elenco (595,3x841,9)
+OK    Freccia giù e PagGiù in fondo non entrano nel piè di pagina
+OK    Freccia su resta nel corpo
+OK    documento con 2 revisioni (2)
+OK    Successiva seleziona il testo inserito ('NEW')
+OK    Successiva va alla cancellazione (offset 5)
+OK    Precedente torna al testo inserito
+FALLITO Rifiuta toglie il testo inserito ('abOLD', 0)
+FALLITO finestra modale bloccata al passo 'Revisione: Accetta/Rifiuta, Precedente/Successiva': 'Revisione' Revisione / Nessuna modifica rilevata sul cursore o nella selezione. / OK
+FALLITO Accetta sul cursore elimina il testo cancellato
+OK    Accetta tutte ('abNEW')
+OK    Annulla ripristina le revisioni
+OK    Rifiuta tutte
+OK    Nuovo commento con autore (1)
+OK    Elimina commento
+OK    Colore pagina applicato e disegnato
+OK    Bordi pagina: quattro lati disegnati
+OK    screenshot colore e bordi di pagina salvato
+OK    colore e bordi sopravvivono al salvataggio
+PASSO IN CORSO: fine

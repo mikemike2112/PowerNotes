@@ -159,8 +159,9 @@ public sealed partial class EditorSession
             if (RevSpan(e) is not { } sp) continue;
             int pi = ps.IndexOf(sp.P); if (pi < 0) continue;
             var s = (pi, sp.S); var en = (pi, sp.E);
+            // selezione: le revisioni senza testo (cancellazioni, segni) contano solo se strettamente dentro; quelle adiacenti ai bordi no
             bool hit = !HasSelection ? s.CompareTo(ka) <= 0 && en.CompareTo(ka) >= 0
-                : sp.S == sp.E ? s.CompareTo(ka) >= 0 && s.CompareTo(kb) <= 0 : s.CompareTo(kb) < 0 && en.CompareTo(ka) > 0;
+                : sp.S == sp.E ? s.CompareTo(ka) > 0 && s.CompareTo(kb) < 0 : s.CompareTo(kb) < 0 && en.CompareTo(ka) > 0;
             if (!hit) continue;
             res.Add(e);
             if (!HasSelection) break;   // sul cursore: una sola revisione

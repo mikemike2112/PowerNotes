@@ -175,4 +175,63 @@ public class StatsExtraTests
         Assert.False(s.GoToRevision(true));
         Assert.True(s.GoToRevision(false)); Assert.Equal("NEW", s.SelectedText());
     }
+
+}
+
+public class RevisionBoundaryTests
+{
+    const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"", At = "w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"";
+
+    // ab[NEW]{OLD}cd : NEW = 2..5, cancellazione OLD a 5 (senza testo), cd 5..7
+    static (WordDoc d, EditorSession s) Make()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        var first = d.Body.Elements<Paragraph>().First();
+        first.InsertBeforeSelf(new Paragraph($"<w:p {W}><w:r><w:t>ab</w:t></w:r><w:ins w:id=\"1\" {At}><w:r><w:t>NEW</w:t></w:r></w:ins><w:del w:id=\"2\" {At}><w:r><w:delText>OLD</w:delText></w:r></w:del><w:r><w:t>cd</w:t></w:r></w:p>"));
+        first.Remove(); d.Touched();
+        return (d, s);
+    }
+    static string Xml(WordDoc d) => d.Body.OuterXml;
+
+    [Fact]
+    public void SelectionOnInsertion_DoesNotTouchAdjacentDeletion()
+    {
+        var (d, s) = Make(); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 2); s.SetCaret(p, 5, true);
+        Assert.True(s.RejectRevisionsAtSelection());
+        Assert.Equal(1, s.RevisionCount()); Assert.Contains("OLD", Xml(d)); Assert.DoesNotContain("NEW", Xml(d));
+        TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void SelectionRightOfDeletion_AndLeftOfInsertion_TouchNothing()
+    {
+        var (d, s) = Make(); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 5); s.SetCaret(p, 7, true);     // "cd": la cancellazione è adiacente a sinistra
+        Assert.False(s.AcceptRevisionsAtSelection()); Assert.Equal(2, s.RevisionCount());
+        s.SetCaret(p, 0); s.SetCaret(p, 2, true);     // "ab": l'inserimento è adiacente a destra
+        Assert.False(s.RejectRevisionsAtSelection()); Assert.Equal(2, s.RevisionCount());
+    }
+
+    [Fact]
+    public void SelectionAcrossBoth_ResolvesBoth_CaretOnEdgeResolvesOne()
+    {
+        var (d, s) = Make(); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 3); s.SetCaret(p, 6, true);     // dentro NEW fino dopo la cancellazione
+        Assert.True(s.AcceptRevisionsAtSelection()); Assert.Equal(0, s.RevisionCount());
+        var (d2, s2) = Make(); var p2 = s2.Paragraphs()[0];
+        s2.SetCaret(p2, 5);                           // cursore sul bordo: una sola revisione
+        Assert.True(s2.AcceptRevisionsAtSelection()); Assert.Equal(1, s2.RevisionCount());
+        TableCommandTests.AssertValid(d2);
+    }
+
+    [Fact]
+    public void Type_SeparateUndo_DoesNotMergeWithTyping()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("ab"); s.Type("1", true); s.Type("2", true);
+        Assert.Equal("ab12", ParaText.Text(s.Paragraphs()[0]));
+        Assert.True(s.Undo()); Assert.Equal("ab1", ParaText.Text(s.Paragraphs()[0]));
+        Assert.True(s.Undo()); Assert.Equal("ab", ParaText.Text(s.Paragraphs()[0]));
+    }
 }

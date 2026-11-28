@@ -628,7 +628,7 @@ public partial class MainWindow
         var opts = new[] { now.ToString("d", ci), now.ToString("D", ci), now.ToString("t", ci), now.ToString("g", ci) };
         var d = new FormDialog(this, "Data e ora", new FormField("Formato", opts[0], opts));
         if (d.ShowDialog() != true) return;
-        Do(() => _s.Type(d.Values[0]));
+        Do(() => _s.Type(d.Values[0], true));
     }
 
     // ponytail: elenco fisso di simboli frequenti, niente tabella Unicode completa → griglia di caratteri
@@ -637,7 +637,7 @@ public partial class MainWindow
         var opts = new[] { "©", "®", "™", "°", "±", "×", "÷", "≤", "≥", "≠", "≈", "∞", "€", "£", "¥", "§", "¶", "•", "…", "–", "—", "←", "→", "↑", "↓", "α", "β", "π", "µ", "Ω", "√", "✓" };
         var d = new FormDialog(this, "Simbolo", new FormField("Simbolo", opts[0], opts));
         if (d.ShowDialog() != true) return;
-        Do(() => _s.Type(d.Values[0]));
+        Do(() => _s.Type(d.Values[0], true));
     }
 
     void Comment_Click()

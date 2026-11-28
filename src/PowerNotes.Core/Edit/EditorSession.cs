@@ -162,12 +162,13 @@ public sealed partial class EditorSession
     }
 
     // ---------- digitazione ----------
-    public void Type(string text)
+    /// <summary>separateUndo: voce di annullamento propria (inserimenti da comando: Data e ora, Simbolo), non fusa con la digitazione.</summary>
+    public void Type(string text, bool separateUndo = false)
     {
         text = XmlOps.Clean(text);
         if (text.Length == 0) return;
         bool plain = !text.Contains('\n') && !text.Contains('\t') && !text.Contains('\r');
-        Begin(plain && !HasSelection ? "type" : null);
+        Begin(plain && !HasSelection && !separateUndo ? "type" : null);
         if (HasSelection) DeleteSelectionCore();
         var pend = Pending;   // Set() lo azzera a ogni a capo/tab: lo riapplichiamo a tutti i pezzi
         foreach (var part in System.Text.RegularExpressions.Regex.Split(text.Replace("\r\n", "\n").Replace('\r', '\n'), "(\n|\t)"))
