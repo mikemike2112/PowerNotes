@@ -23,7 +23,7 @@ public class FuzzCommandTests
             int len = ParaText.Length(p);
             s.SetCaret(p, rnd.Next(len + 1));
             if (rnd.Next(3) == 0) s.SetCaret(ps[rnd.Next(ps.Count)], rnd.Next(5), true);
-            int op = rnd.Next(26);
+            int op = rnd.Next(40);
             log.Add(op.ToString());
             try
             {
@@ -55,6 +55,20 @@ public class FuzzCommandTests
                     case 23: { var f = s.CopyFragment(); if (f != null) { s.DeleteSelection(); s.PasteFragment(f, true); } break; }
                     case 24: s.AddBookmark("b" + rnd.Next(3)); break;
                     case 25: s.RejectAllRevisions(); s.AcceptRevisionsAtSelection(); break;
+                    case 26: s.SetHyperlink("example.com/x" + rnd.Next(9)); break;
+                    case 27: s.RemoveHyperlink(); break;
+                    case 28: s.InsertSectionBreak(rnd.Next(2) == 0); break;
+                    case 29: s.ReplaceAll("u", "UU", false); break;
+                    case 30: s.SetColumns(1 + rnd.Next(3)); break;
+                    case 31: s.SetParaShading("FFFF00"); break;
+                    case 32: s.SetPageColor("DDEEFF"); s.SetPageBorders("000000"); break;
+                    case 33: s.Redo(); break;
+                    case 34: { var q = s.Paragraphs(); s.SelectAll(); s.ToggleItalic(); s.SetCaret(q[0], 0); break; }
+                    case 35: s.InsertShape("rect", 50, 30, "FF0000", null); break;
+                    case 36: s.SelectWord(); s.SetFont("Arial"); break;
+                    case 37: s.EnterHeaderFooter(rnd.Next(2) == 0); s.Type("hf"); s.ExitHeaderFooter(); break;
+                    case 38: s.MoveVertical(1, rnd.Next(2) == 0); s.MoveHorizontal(-1, true, true); s.Backspace(); break;
+                    case 39: s.InsertPageNumber(); break;
                 }
             }
             catch (InvalidOperationException e) when (!e.Message.Contains("Sequence")) { /* rifiuto dichiarato */ }

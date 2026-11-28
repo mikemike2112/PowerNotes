@@ -520,8 +520,12 @@ public sealed partial class EditorSession
             {
                 // paragrafo vuoto: la formattazione va anche sul segno di paragrafo
                 var pm = XmlOps.PPr(Caret.P).ParagraphMarkRunProperties ?? (XmlOps.PPr(Caret.P).ParagraphMarkRunProperties = new ParagraphMarkRunProperties());
-                var tmp = new RunProperties(); f(tmp);
-                foreach (var c in tmp.ChildElements.ToList()) { foreach (var old in pm.ChildElements.Where(x => x.GetType() == c.GetType()).ToList()) old.Remove(); pm.Append(c.CloneNode(true)); }
+                // ordine dello schema: f lavora su un RunProperties (setter tipizzati) inizializzato con il contenuto attuale del segno
+                var tmp = new RunProperties();
+                foreach (var c in pm.ChildElements.Where(x => x is not (Inserted or Deleted or MoveFrom or MoveTo or ParagraphMarkRunPropertiesChange)).ToList()) { c.Remove(); tmp.Append(c); }
+                f(tmp);
+                int lead = pm.ChildElements.TakeWhile(x => x is Inserted or Deleted or MoveFrom or MoveTo).Count(), k = 0;
+                foreach (var c in tmp.ChildElements.ToList()) { c.Remove(); pm.InsertAt(c, lead + k++); }
             }
             Changed(); return;
         }

@@ -77,6 +77,9 @@ public sealed partial class EditorSession
     {
         var main = Doc.Pkg.MainDocumentPart!;
         var all = paras.SelectMany(p => p.Descendants()).ToList();
+        // immagini e forme: docPr id unico nel documento
+        uint nextD = Doc.Body.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocProperties>().Select(x => x.Id?.Value ?? 0).DefaultIfEmpty(0u).Max() + 1;
+        foreach (var dp in all.Where(x => x.LocalName == "docPr")) dp.SetAttribute(new OpenXmlAttribute("id", "", (nextD++).ToString()));
         // note a piè di pagina e di chiusura
         foreach (var r in all.OfType<FootnoteReference>().ToList())
         {

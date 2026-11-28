@@ -6,7 +6,7 @@ OK    Trova dopo Apri: finestra aperta
 OK    Trova dopo Apri trova nel documento aperto ('due')
 OK    Data e ora inserita ('uno due tresabato 28 novembre 2026')
 OK    Simbolo € inserito
-FALLITO Annulla toglie solo il simbolo
+OK    Annulla toglie solo il simbolo
 OK    Imposta pagina propone la voce Personalizzato
 OK    OK su Personalizzato non cambia le dimensioni (500x700)
 OK    A4 scelto dall'elenco (595,3x841,9)
@@ -16,9 +16,8 @@ OK    documento con 2 revisioni (2)
 OK    Successiva seleziona il testo inserito ('NEW')
 OK    Successiva va alla cancellazione (offset 5)
 OK    Precedente torna al testo inserito
-FALLITO Rifiuta toglie il testo inserito ('abOLD', 0)
-FALLITO finestra modale bloccata al passo 'Revisione: Accetta/Rifiuta, Precedente/Successiva': 'Revisione' Revisione / Nessuna modifica rilevata sul cursore o nella selezione. / OK
-FALLITO Accetta sul cursore elimina il testo cancellato
+OK    Rifiuta toglie il testo inserito ('ab', 1)
+OK    Accetta sul cursore elimina il testo cancellato
 OK    Accetta tutte ('abNEW')
 OK    Annulla ripristina le revisioni
 OK    Rifiuta tutte

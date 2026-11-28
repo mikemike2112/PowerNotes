@@ -303,4 +303,26 @@ public class InsertCommandTests
         Assert.InRange(ext.Cx!.Value / 12700.0, 1, 595.3 - 56.7 * 2 + 0.5);
         Assert.InRange(ext.Cy!.Value / 12700.0, 0.1, 841.9 - 70.85 - 56.7 + 0.5);
     }
+
+    [Fact]
+    public void CopyPaste_Shape_GetsNewDrawingId()
+    {
+        var (d, s) = NewDoc();
+        s.Type("x"); s.InsertShape("rect", 40, 20, "FF0000", null);
+        var p = s.Paragraphs()[0]; s.SetCaret(p, 0); s.SetCaret(p, ParaText.Length(p), true);
+        var f = s.CopyFragment()!; s.SetCaret(p, ParaText.Length(p)); s.PasteFragment(f, true);
+        var ids = d.Body.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocProperties>().Select(x => x.Id!.Value).ToList();
+        Assert.Equal(2, ids.Count); Assert.Equal(2, ids.Distinct().Count());
+        TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void EmptyParagraph_FormatsStayInSchemaOrder()
+    {
+        var (d, s) = NewDoc();
+        s.ToggleItalic(); s.SetFont("Arial"); s.ToggleBold(); s.SetSize(14); s.SetColor("FF0000"); s.SetFont("Calibri");
+        TableCommandTests.AssertValid(d);
+        s.ClearFormatting();
+        TableCommandTests.AssertValid(d);
+    }
 }
