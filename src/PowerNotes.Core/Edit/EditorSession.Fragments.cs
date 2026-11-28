@@ -116,7 +116,7 @@ public sealed partial class EditorSession
         // segnalibri: nuovo id; nuovo nome se esiste già
         var bEnds = all.OfType<BookmarkEnd>().ToList();
         var names = Doc.Body.Descendants<BookmarkStart>().Select(b => b.Name?.Value ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
-        int nextB = Doc.Body.Descendants<BookmarkStart>().Select(b => int.TryParse(b.Id?.Value, out var n) ? n : 0).DefaultIfEmpty(0).Max() + 1;
+        int nextB = Doc.Body.Descendants().Where(x => x is BookmarkStart or BookmarkEnd).Select(b => int.TryParse(b is BookmarkStart bs ? bs.Id?.Value : ((BookmarkEnd)b).Id?.Value, out var n) ? n : 0).DefaultIfEmpty(0).Max() + 1;
         var mapB = new Dictionary<string, string>();
         foreach (var s in all.OfType<BookmarkStart>().ToList())
         {
@@ -139,5 +139,9 @@ public sealed partial class EditorSession
         foreach (var c in (main.WordprocessingCommentsPart?.Comments?.Elements<Comment>() ?? Enumerable.Empty<Comment>()).Where(c => !cr.Contains(c.Id?.Value)).ToList()) c.Remove();
         foreach (var s in Doc.Body.Descendants<CommentRangeStart>().Where(s => !cr.Contains(s.Id?.Value)).ToList()) s.Remove();
         foreach (var e in Doc.Body.Descendants<CommentRangeEnd>().Where(s => !cr.Contains(s.Id?.Value)).ToList()) e.Remove();
+        // segnalibri rimasti con un solo estremo (l'altro era in un paragrafo eliminato)
+        var bsIds = Doc.Body.Descendants<BookmarkStart>().Select(b => b.Id?.Value).ToHashSet(); var beIds = Doc.Body.Descendants<BookmarkEnd>().Select(b => b.Id?.Value).ToHashSet();
+        foreach (var b in Doc.Body.Descendants<BookmarkEnd>().Where(b => !bsIds.Contains(b.Id?.Value)).ToList()) b.Remove();
+        foreach (var b in Doc.Body.Descendants<BookmarkStart>().Where(b => !beIds.Contains(b.Id?.Value)).ToList()) b.Remove();
     }
 }

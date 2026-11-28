@@ -8,7 +8,7 @@ public class FuzzCommandTests
 {
     [Theory]
     [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)]
-    public void RandomCommands_KeepDocumentValid(int s0) { for (int k = 0; k < 8; k++) Run(s0 * 100 + k); }
+    public void RandomCommands_KeepDocumentValid(int s0) { for (int k = 0; k < 10; k++) Run(s0 * 100 + k); }
 
     static void Run(int seed)
     {
@@ -23,7 +23,7 @@ public class FuzzCommandTests
             int len = ParaText.Length(p);
             s.SetCaret(p, rnd.Next(len + 1));
             if (rnd.Next(3) == 0) s.SetCaret(ps[rnd.Next(ps.Count)], rnd.Next(5), true);
-            int op = rnd.Next(21);
+            int op = rnd.Next(26);
             log.Add(op.ToString());
             try
             {
@@ -50,6 +50,11 @@ public class FuzzCommandTests
                     case 18: s.InsertComment("nota", "Mario Rossi"); break;
                     case 19: s.DeleteComment(); break;
                     case 20: s.InsertComment("altra"); s.Undo(); break;
+                    case 21: s.InsertFootnote("nota"); break;
+                    case 22: s.InsertEndnote("fine"); break;
+                    case 23: { var f = s.CopyFragment(); if (f != null) { s.DeleteSelection(); s.PasteFragment(f, true); } break; }
+                    case 24: s.AddBookmark("b" + rnd.Next(3)); break;
+                    case 25: s.RejectAllRevisions(); s.AcceptRevisionsAtSelection(); break;
                 }
             }
             catch (InvalidOperationException e) when (!e.Message.Contains("Sequence")) { /* rifiuto dichiarato */ }

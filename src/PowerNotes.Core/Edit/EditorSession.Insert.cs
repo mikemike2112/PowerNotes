@@ -175,7 +175,7 @@ public sealed partial class EditorSession
         if (Caret.P.Ancestors<Body>().Count() == 0) throw new InvalidOperationException("I segnalibri si inseriscono solo nel corpo del documento.");
         Begin();
         RemoveBookmarkCore(name);
-        long id = Doc.Body.Descendants<BookmarkStart>().Select(b => long.TryParse(b.Id?.Value, out var v) ? v : 0).DefaultIfEmpty(0).Max() + 1;
+        long id = Doc.Body.Descendants().Where(x => x is BookmarkStart or BookmarkEnd).Select(b => long.TryParse(b is BookmarkStart bs ? bs.Id?.Value : ((BookmarkEnd)b).Id?.Value, out var v) ? v : 0).DefaultIfEmpty(0).Max() + 1;
         var (s, e) = Range;
         PutMarker(s.P, s.Off, new BookmarkStart { Id = id.ToString(), Name = name });
         PutMarker(e.P, e.Off, new BookmarkEnd { Id = id.ToString() });
