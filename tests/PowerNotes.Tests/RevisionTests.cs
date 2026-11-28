@@ -86,3 +86,18 @@ public class RevisionTests
         }
     }
 }
+
+public class StatsTests
+{
+    [Fact]
+    public void Stats_Counts_Body_And_Selection()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("uno due  tre\ncasa");
+        var a = s.Stats();
+        Assert.Equal(new EditorSession.TextStats(4, 16, 13, 2), a);
+        var p = s.Paragraphs()[0]; s.SetCaret(p, 0); s.SetCaret(p, 7, true);
+        Assert.Equal(2, s.Stats(true).Words);
+        Assert.Equal(4, s.Stats(false).Words);
+    }
+}

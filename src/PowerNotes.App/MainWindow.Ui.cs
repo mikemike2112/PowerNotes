@@ -358,6 +358,8 @@ public partial class MainWindow
 
         // ====== Revisione
         var rev = NewTab("Revisione");
+        g = Group(rev, "Strumenti di correzione");
+        Large(g, "Conteggio parole", "generic", () => WordCount_Click(), "Conteggio parole: parole, caratteri, paragrafi, pagine (della selezione se presente)");
         g = Group(rev, "Rilevamento modifiche");
         var rv = new StackPanel();
         Small(rv, "Accetta tutte le modifiche", "generic", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.AcceptAllRevisions(); }), "Accetta tutte le modifiche rilevate (testo inserito/cancellato, formato)");
@@ -619,6 +621,13 @@ public partial class MainWindow
         var d = new FormDialog(this, "Simbolo", new FormField("Simbolo", opts[0], opts));
         if (d.ShowDialog() != true) return;
         Do(() => _s.Type(d.Values[0]));
+    }
+
+    void WordCount_Click()
+    {
+        var a = _s.Stats(); var sel = _s.HasSelection ? _s.Stats(true) : null;
+        string F(EditorSession.TextStats t) => $"Pagine: {View.PageCount}\nParole: {t.Words}\nCaratteri (senza spazi): {t.CharsNoSpaces}\nCaratteri (spazi inclusi): {t.Chars}\nParagrafi: {t.Paragraphs}";
+        ThemedDialog.Show(this, (sel != null ? "Selezione\n" + F(sel).Replace($"Pagine: {View.PageCount}\n", "") + "\n\nDocumento\n" : "") + F(a), "Conteggio parole");
     }
 
     void InsertEndnote_Click()

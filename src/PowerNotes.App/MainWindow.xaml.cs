@@ -444,8 +444,8 @@ public partial class MainWindow : Window
             SetTableTab(_s.InTable);
             UpdateRulers();
             PageText.Text = $"Pagina {View.CaretPage} di {View.PageCount}";
-            if (_wcVersion != _doc.Version) { _wcVersion = _doc.Version; _wc = _s.Paragraphs().Sum(p => ParaText.Text(p).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length); }
-            WordsText.Text = $"{_wc} parole";
+            if (_wcVersion != _doc.Version) { _wcVersion = _doc.Version; _wc = _s.Stats().Words; }
+            WordsText.Text = _s.HasSelection ? $"{_s.Stats(true).Words} di {_wc} parole" : $"{_wc} parole";
             UpdateZoomUi();
             var lm = pf.LineRule == "auto" ? pf.Line / 240 : 0; LineBox.SelectedItem = ((string[])LineBox.ItemsSource).OrderBy(x => Math.Abs(double.Parse(x.Replace(',', '.'), CultureInfo.InvariantCulture) - lm)).First() is var near && Math.Abs(double.Parse(near.Replace(',', '.'), CultureInfo.InvariantCulture) - lm) < 0.02 ? near : null;
             UpdateTitle();

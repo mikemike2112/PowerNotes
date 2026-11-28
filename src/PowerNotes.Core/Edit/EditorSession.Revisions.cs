@@ -87,3 +87,22 @@ public sealed partial class EditorSession
         Changed();
     }
 }
+
+public sealed partial class EditorSession
+{
+    public sealed record TextStats(int Words, int Chars, int CharsNoSpaces, int Paragraphs);
+
+    /// <summary>Conteggio del corpo (o della selezione). ponytail: note, caselle di testo e intestazioni escluse → includerle come Word.</summary>
+    public TextStats Stats(bool selectionOnly = false)
+    {
+        string[] paras = selectionOnly && HasSelection ? SelectedText().Split('\n') : Paragraphs().Select(ParaText.Text).ToArray();
+        int w = 0, c = 0, cn = 0;
+        foreach (var t in paras)
+        {
+            w += t.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Count(x => x.Any(ch => ch != '￼'));
+            var vis = t.Replace("￼", "").Replace("\n", "");
+            c += vis.Length; cn += vis.Count(ch => !char.IsWhiteSpace(ch));
+        }
+        return new TextStats(w, c, cn, paras.Length);
+    }
+}
