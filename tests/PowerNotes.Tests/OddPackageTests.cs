@@ -48,12 +48,12 @@ public class OddPackageTests
                 d0.Save(p);
             }
             using var d = WordDoc.Open(p);
-            _ = d.Layout();
+            _ = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout());
             var s = new EditorSession(d);
             var ps = s.Paragraphs();
             if (ps.Count > 0) { s.SetCaret(ps[0], 0); s.Type("ab"); s.Enter(); s.Backspace(); s.SelectAll(); s.ToggleBold(); s.Undo(); }
             else s.Type("ab");   // corpo senza paragrafi
-            _ = d.Layout();
+            _ = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout());
             d.Save(p);
             using var d2 = WordDoc.Open(p);
             _ = d2.Layout();

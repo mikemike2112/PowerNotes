@@ -53,7 +53,7 @@ public class FuzzCommandTests
             catch (Exception e) { throw new Exception($"seed {seed} passo {i} ({string.Join(",", log)}): {e}", e); }
             if (i % 15 == 14) { _ = d.Layout(); TableCommandTests.AssertValid(d); }
         }
-        _ = d.Layout();
+        _ = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout());
         TableCommandTests.AssertValid(d);
     }
 }
