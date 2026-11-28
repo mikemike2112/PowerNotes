@@ -44,7 +44,7 @@ Le finestre proprie (salvataggio, avvisi, Uniforma, Scudo privacy) non sono più
 - Righe di tabella: si spezzano sulle pagine solo se più alte di una pagina intera (le altre passano intere alla pagina dopo; `cantSplit` e altezza esatta non valutati nelle fette). Intestazioni di tabella ripetute e stili di tabella condizionali (prima riga, prima colonna, bande) confrontati con Word su `table-style-header-repeat.docx` (stile Tabella griglia 4, 70 righe): stesse pagine (2), stessa intestazione ripetuta, ombreggiature e grassetti uguali a vista; differenza osservata: Word mette 51 righe sulla prima pagina, il clone 53 (altezza riga leggermente minore nel clone).
 - Revisioni: il testo inserito è mostrato, il cancellato no; non si possono accettare/rifiutare.
 - Intestazioni/piè di pagina: modifica sul foglio (doppio clic nella zona, Esc per uscire) o dalla finestra dedicata; la prima pagina diversa e pari/dispari sono lette, non create da comandi.
-- Appunti: testo semplice + frammento formattato fra documenti di PowerNotes; da/verso altre applicazioni solo testo semplice.
+- Appunti: testo semplice + frammento formattato fra documenti di PowerNotes; da/verso altre applicazioni solo testo semplice (incolla anche immagini, come PNG inline, se negli appunti non c'è testo).
 - Grassetto/corsivo sintetizzati (doppia stampa/inclinazione) se il font non ha la variante; qualità inferiore a un vero font Bold.
 - Font `.ttc` incorporati nel PDF estraendo il singolo font.
 - Nessuna correzione ortografica, nessun campo oltre a PAGE/NUMPAGES.

@@ -531,7 +531,7 @@ public partial class MainWindow
         cm.Items.Clear();
         MenuItem Item(string t, Action a, bool enabled = true) { var it = new MenuItem { Header = t, IsEnabled = enabled }; it.Click += (_, _) => a(); cm.Items.Add(it); return it; }
         bool sel = _s.HasSelection, edit = !_read;
-        bool clip; try { clip = Clipboard.ContainsText() || Clipboard.ContainsData(FragFormat); } catch (System.Runtime.InteropServices.ExternalException) { clip = false; }
+        bool clip; try { clip = Clipboard.ContainsText() || Clipboard.ContainsImage() || Clipboard.ContainsData(FragFormat); } catch (System.Runtime.InteropServices.ExternalException) { clip = false; }
         Item("Taglia", () => Do(Cut), sel && edit); Item("Copia", () => Do(Copy), sel); Item("Incolla", () => Do(Paste), clip && edit);
         cm.Items.Add(new Separator());
         Item("Collegamento…", Link_Click, edit); Item("Segnalibro…", Bookmark_Click, edit);

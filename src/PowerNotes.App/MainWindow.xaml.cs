@@ -207,7 +207,15 @@ public partial class MainWindow : Window
             try { _s.PasteFragment(f[(i + 1)..], f[..i] == _doc.Id.ToString()); return; }
             catch (InvalidOperationException) { /* frammento non valido: ripiego sul testo */ }
         }
-        if (Clipboard.ContainsText()) _s.Type(Clipboard.GetText());
+        if (Clipboard.ContainsText()) { _s.Type(Clipboard.GetText()); return; }
+        // ponytail: immagine incollata sempre come PNG inline a 96 dpi, niente DIB/formati rari → altri formati
+        if (Clipboard.ContainsImage() && Clipboard.GetImage() is { } bmp)
+        {
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var ms = new MemoryStream(); enc.Save(ms);
+            _s.InsertImageData(ms.ToArray(), "Immagine incollata");
+        }
     }
     void Copy_Click(object s, RoutedEventArgs e) => Do(Copy);
     void Cut_Click(object s, RoutedEventArgs e) => Do(Cut);
