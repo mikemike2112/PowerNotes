@@ -390,6 +390,16 @@ public sealed class LayoutEngine
         int at = pg.DecorCount;
         foreach (var shp in root.Descendants().Where(e => e.LocalName == "shape").ToList())
         {
+            if (shp.ChildElements.FirstOrDefault(e => e.LocalName == "imagedata") is { } imd && Attr(imd, "id") is { } irid)
+            {
+                var icss = Attr(shp, "style") is { } ist ? ist.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':', 2)).Where(x => x.Length == 2).GroupBy(x => x[0].Trim().ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Last()[1].Trim()) : new();
+                static double Pt2(string? v) { if (v == null) return 0; v = v.Trim(); double m = 1; if (v.EndsWith("pt")) v = v[..^2]; else if (v.EndsWith("in")) { v = v[..^2]; m = 72; } else if (v.EndsWith("cm")) { v = v[..^2]; m = 28.3465; } return double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d * m : 0; }
+                double iw = Pt2(icss.GetValueOrDefault("width")), ih = Pt2(icss.GetValueOrDefault("height"));
+                ImagePart? ipart = null; try { ipart = (HdrFor(s, idx) as HeaderPart)?.GetPartById(irid) as ImagePart; } catch (ArgumentOutOfRangeException) { }
+                if (ipart != null && iw > 0 && ih > 0)
+                    pg.Prims.Insert(at++, new ImagePrim { X = pg.MarL + (pg.Width - pg.MarL - pg.MarR - iw) / 2, Y = pg.MarT + (pg.Height - pg.MarT - pg.MarB - ih) / 2, W = iw, H = ih, Part = ipart, Opacity = Attr(imd, "gain") != null || Attr(imd, "blacklevel") != null ? 0.4 : 1 });
+                continue;
+            }
             var tp = shp.ChildElements.FirstOrDefault(e => e.LocalName == "textpath");
             string? text = tp == null ? null : Attr(tp, "string");
             if (string.IsNullOrEmpty(text)) continue;

@@ -122,7 +122,7 @@ public static class PageRenderer
             catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or FileFormatException) { bmp = null; }
             Images[im] = bmp;
         }
-        if (bmp != null) dc.DrawImage(bmp, new Rect(im.X, im.Y, im.W, im.H));
+        if (bmp != null) { if (im.Opacity < 1) dc.PushOpacity(im.Opacity); dc.DrawImage(bmp, new Rect(im.X, im.Y, im.W, im.H)); if (im.Opacity < 1) dc.Pop(); }
         else dc.DrawRectangle(null, new Pen(System.Windows.Media.Brushes.Gray, 0.75), new Rect(im.X, im.Y, im.W, im.H));
     }
 }

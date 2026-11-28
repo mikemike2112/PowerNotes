@@ -99,4 +99,25 @@ public class PageDecorTests
         Assert.Throws<ArgumentException>(() => s.SetWatermark(new string('a', 61)));
         TableCommandTests.AssertValid(d);
     }
+
+    [Fact]
+    public void ImageWatermark_FromWordVml_IsDrawnWashedOutAtCenter_AndSurvivesSave()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("corpo"); s.SetHeaderFooter(true, "T", Align.Left, PageNumFormat.None);
+        var hp = d.Pkg.MainDocumentPart!.HeaderParts.First();
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEgAF/QualzQAAAABJRU5ErkJggg==");
+        var ip = hp.AddNewPart<DocumentFormat.OpenXml.Packaging.ImagePart>("image/png"); using (var ms = new MemoryStream(png)) ip.FeedData(ms);
+        string rid = hp.GetIdOfPart(ip);
+        hp.Header!.Elements<Paragraph>().First().Append(new Run(new Picture($"<w:pict xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><v:shape id=\"WordPictureWatermark1\" type=\"#_x0000_t75\" style=\"position:absolute;margin-left:0;margin-top:0;width:200pt;height:100pt;z-index:-251657216;mso-position-horizontal:center;mso-position-vertical:center\"><v:imagedata r:id=\"{rid}\" o:title=\"logo\" gain=\"19661f\" blacklevel=\"22938f\"/></v:shape></w:pict>")));
+        d.Touched();
+        var pg = d.Layout().Pages[0];
+        var im = pg.Prims.OfType<ImagePrim>().Single();
+        Assert.Equal((200.0, 100.0, 0.4), (im.W, im.H, im.Opacity));
+        Assert.Equal(pg.Width / 2, im.X + im.W / 2, 3); Assert.True(Math.Abs((pg.MarT + (pg.Height - pg.MarT - pg.MarB) / 2) - (im.Y + im.H / 2)) < 0.01);
+        Assert.True(pg.Prims.IndexOf(im) < pg.Prims.IndexOf(pg.Prims.OfType<TextPrim>().First(t => t.Text == "corpo")));
+        _ = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout());
+        TableCommandTests.AssertValid(d);
+        using var d2 = Reopen(d); Assert.Single(d2.Layout().Pages[0].Prims.OfType<ImagePrim>());
+    }
 }

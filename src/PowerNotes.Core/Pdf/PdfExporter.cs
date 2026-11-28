@@ -85,7 +85,7 @@ public static class PdfExporter
                             else { if (brush != null) g.DrawRectangle(brush, sh.X, sh.Y, sh.W, sh.H); if (pen != null) g.DrawRectangle(pen, sh.X, sh.Y, sh.W, sh.H); }
                             break;
                         }
-                    case ImagePrim im when im.Part != null:
+                    case ImagePrim im when im.Part != null && im.Opacity >= 1:   // filigrana sbiadita: non disegnata nel PDF (oscurerebbe il testo)
                         try
                         {
                             var bytes = new MemoryStream();
