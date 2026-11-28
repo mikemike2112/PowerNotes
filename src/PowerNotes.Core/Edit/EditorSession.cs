@@ -962,6 +962,8 @@ public sealed partial class EditorSession
         double wpt = info.w * 0.75, hpt = info.h * 0.75;   // 96 dpi
         if (widthPt is { } wp && wp >= 1 && wp <= 1584) { hpt = wp * info.h / info.w; wpt = wp; }
         if (wpt > maxW) { hpt *= maxW / wpt; wpt = maxW; }
+        double maxH = ((sec.GetFirstChild<PageSize>()?.Height?.Value ?? 16838) - (sec.GetFirstChild<PageMargin>()?.Top?.Value ?? 1440) - (sec.GetFirstChild<PageMargin>()?.Bottom?.Value ?? 1440)) / 20.0;
+        if (maxH >= 36 && hpt > maxH) { wpt *= maxH / hpt; hpt = maxH; }   // più alta della pagina: ridotta
         long cx = (long)(wpt * 12700), cy = (long)(hpt * 12700);
         uint id = (uint)(Doc.Body.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.DocProperties>().Select(d => d.Id?.Value ?? 0).DefaultIfEmpty(0u).Max() + 1);
         string name = System.Security.SecurityElement.Escape(XmlOps.Clean(displayName));

@@ -289,4 +289,18 @@ public class InsertCommandTests
         Assert.Equal("a©€✓—b", AllText(d2));
         TableCommandTests.AssertValid(d);
     }
+
+    [Theory]
+    [InlineData(10000, 10000)] [InlineData(100, 20000)] [InlineData(20000, 100)]
+    public void InsertImage_HugeAndTall_FitsInsidePage(int w, int h)
+    {
+        var (d, s) = NewDoc();
+        var png = new byte[40]; png[0] = 0x89; png[1] = (byte)'P';
+        png[16] = (byte)(w >> 24); png[17] = (byte)(w >> 16); png[18] = (byte)(w >> 8); png[19] = (byte)w;
+        png[20] = (byte)(h >> 24); png[21] = (byte)(h >> 16); png[22] = (byte)(h >> 8); png[23] = (byte)h;
+        s.InsertImageData(png, "grande");
+        var ext = d.Body.Descendants<DocumentFormat.OpenXml.Drawing.Wordprocessing.Extent>().Single();
+        Assert.InRange(ext.Cx!.Value / 12700.0, 1, 595.3 - 56.7 * 2 + 0.5);
+        Assert.InRange(ext.Cy!.Value / 12700.0, 0.1, 841.9 - 70.85 - 56.7 + 0.5);
+    }
 }
