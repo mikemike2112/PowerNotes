@@ -524,7 +524,7 @@ public sealed class LayoutEngine
                 more |= bi[k] < c.Content.Count;
             }
             if (!moved && more) { NewPage(true, false, false); if (hdr > 0 && r >= hdr && hdrH < _bottom - _top) { EmitTable(t, 0, hdr, _y); _y += hdrH; } continue; }
-            double sh = more ? _bottom - top : ends.Max() - top;
+            double sh = more ? _bottom - top : ends.DefaultIfEmpty(top).Max() - top;   // riga senza celle: nessuna altezza
             foreach (var cc in row.Cells) _pg.Cells.Add((cc.X + _colShift, top, cc.W, sh));
             for (int k = n - 1; k >= 0; k--)
             {

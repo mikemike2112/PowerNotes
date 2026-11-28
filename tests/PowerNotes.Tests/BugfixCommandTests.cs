@@ -197,4 +197,15 @@ public class BugfixCommandTests
         }
         finally { File.Delete(tmp); }
     }
+
+    [Fact]
+    public void Layout_TallEmptyRow_DoesNotThrow()
+    {
+        var (d, s) = NewDoc();
+        s.InsertTable(2, 2);
+        var row = d.Body.Descendants<TableRow>().First();
+        row.RemoveAllChildren<TableCell>();
+        row.TableRowProperties = new TableRowProperties(new TableRowHeight { Val = 30000, HeightType = HeightRuleValues.Exact });
+        Assert.NotEmpty(d.Layout().Pages);
+    }
 }
