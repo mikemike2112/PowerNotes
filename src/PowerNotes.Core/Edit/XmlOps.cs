@@ -140,6 +140,15 @@ public static class XmlOps
         return refs.Select(r => { int i = runs.IndexOf(r); return (r, leaves.Where(l => runs.IndexOf(l.Run) < i).Sum(l => l.Length)); }).ToList();
     }
 
+    const string WNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    static readonly HashSet<string> TrackNames = ["ins", "del", "moveFrom", "moveTo", "rPrChange", "pPrChange", "sectPrChange", "tblPrChange", "trPrChange", "tcPrChange", "tblGridChange", "numberingChange"];
+
+    /// <summary>Elementi di revisione (w:ins, w:del, *Change…): tutti portano un w:id che deve essere unico nel documento.</summary>
+    public static IEnumerable<OpenXmlElement> TrackEls(OpenXmlElement root) => root.Descendants().Where(e => e.NamespaceUri == WNs && TrackNames.Contains(e.LocalName));
+    public static long TrackId(OpenXmlElement e) => long.TryParse(e.GetAttributes().FirstOrDefault(a => a.LocalName == "id").Value, out var n) ? n : 0;
+    public static void SetTrackId(OpenXmlElement e, long id) => e.SetAttribute(new OpenXmlAttribute("w", "id", WNs, id.ToString()));
+    public static long NextTrackId(OpenXmlElement root) => TrackEls(root).Select(TrackId).DefaultIfEmpty(0).Max() + 1;
+
     /// <summary>Toglie i caratteri [a,b). I richiami di nota/commento strettamente dentro l'intervallo (o ai bordi se leftInc/rightInc, o agli estremi del paragrafo) vanno via con il testo; quelli sul bordo restano (Backspace sull'ultima lettera non cancella la nota).</summary>
     public static void DeleteRange(Paragraph p, int a, int b, bool leftInc = false, bool rightInc = false)
     {
@@ -183,6 +192,7 @@ public static class XmlOps
             {
                 var parent = node.Parent!;
                 var clone = parent.CloneNode(false);
+                if (TrackNames.Contains(clone.LocalName) && clone.NamespaceUri == WNs && p.Ancestors<Body>().FirstOrDefault() is { } bd) SetTrackId(clone, NextTrackId(bd));   // w:ins/w:del spezzato: la copia ha un id nuovo
                 var move = new List<OpenXmlElement> { node };
                 move.AddRange(node.ElementsAfter());
                 foreach (var m in move) { m.Remove(); clone.Append(m); }

@@ -234,4 +234,22 @@ public class RevisionBoundaryTests
         Assert.True(s.Undo()); Assert.Equal("ab1", ParaText.Text(s.Paragraphs()[0]));
         Assert.True(s.Undo()); Assert.Equal("ab", ParaText.Text(s.Paragraphs()[0]));
     }
+
+    [Fact]
+    public void SplitAndCopyOfTrackedText_GiveDistinctRevisionIds()
+    {
+        const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"", At = "w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"";
+        var (d, s) = TableCommandTests.NewDoc();
+        var first = d.Body.Elements<Paragraph>().First();
+        first.InsertBeforeSelf(new Paragraph($"<w:p {W}><w:ins w:id=\"7\" {At}><w:r><w:t>abcdef</w:t></w:r></w:ins></w:p>")); first.Remove(); d.Touched();
+        var p = s.Paragraphs()[0];
+        s.SetCaret(p, 3); s.Enter();                                                    // spezza il testo inserito: due w:ins
+        var ids = XmlOps.TrackEls(d.Body).Select(XmlOps.TrackId).ToList();
+        Assert.Equal(2, ids.Count); Assert.Equal(2, ids.Distinct().Count());
+        var ps = s.Paragraphs(); s.SetCaret(ps[0], 0); s.SetCaret(ps[1], 3, true);
+        var f = s.CopyFragment()!; s.SetCaret(ps[1], 3); s.PasteFragment(f, true);
+        var ids2 = XmlOps.TrackEls(d.Body).Select(XmlOps.TrackId).ToList();
+        Assert.Equal(ids2.Count, ids2.Distinct().Count());
+        TableCommandTests.AssertValid(d);
+    }
 }

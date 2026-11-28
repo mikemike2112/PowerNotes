@@ -61,7 +61,7 @@ public class LoadPerfTests(ITestOutputHelper log)
         var pdf = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout()); log.WriteLine($"PDF: {sw.ElapsedMilliseconds} ms, {pdf.Length / 1024} KB");
     }
 
-    static string Sig(PowerNotes.Core.Layout.LayoutResult l) => string.Join("", l.Pages.Select(p => p.Index + ":" + string.Join(";", p.Prims.Select(x => x switch { PowerNotes.Core.Layout.TextPrim t => $"{t.Text}@{t.X:0.0},{t.Baseline:0.0}", PowerNotes.Core.Layout.RectPrim r => $"R{r.X:0.0},{r.Y:0.0},{r.W:0.0},{r.H:0.0}{r.Fill}", PowerNotes.Core.Layout.LinePrim ln => $"L{ln.X1:0.0},{ln.Y1:0.0},{ln.X2:0.0},{ln.Y2:0.0}", _ => x.GetType().Name })) + "|" + p.Lines.Count + "|" + p.Cells.Count + "|" + string.Join(",", p.Lines.Select(q => q.PageIndex + ":" + q.Start + "-" + q.End + "@" + q.Y.ToString("0.0")))));
+    internal static string Sig(PowerNotes.Core.Layout.LayoutResult l) => string.Join("", l.Pages.Select(p => p.Index + ":" + string.Join(";", p.Prims.Select(x => x switch { PowerNotes.Core.Layout.TextPrim t => $"{t.Text}@{t.X:0.0},{t.Baseline:0.0}", PowerNotes.Core.Layout.RectPrim r => $"R{r.X:0.0},{r.Y:0.0},{r.W:0.0},{r.H:0.0}{r.Fill}", PowerNotes.Core.Layout.LinePrim ln => $"L{ln.X1:0.0},{ln.Y1:0.0},{ln.X2:0.0},{ln.Y2:0.0}", _ => x.GetType().Name })) + "|" + p.Lines.Count + "|" + p.Cells.Count + "|" + string.Join(",", p.Lines.Select(q => q.PageIndex + ":" + q.Start + "-" + q.End + "@" + q.Y.ToString("0.0")))));
 
     [Fact]
     public void ParagraphCache_GivesSameLayoutAsFreshLoad_AfterEdits()
