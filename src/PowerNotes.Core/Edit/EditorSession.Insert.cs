@@ -65,6 +65,16 @@ public sealed partial class EditorSession
         target = NormalizeLink(target);
         if (Caret.P.Ancestors<Body>().Count() == 0) throw new InvalidOperationException("I collegamenti si inseriscono solo nel corpo del documento.");
         if (target[0] == '#' && !Doc.Body.Descendants<BookmarkStart>().Any(b => b.Name?.Value == target[1..])) throw new ArgumentException("Il segnalibro «" + target[1..] + "» non esiste.");
+        if (HasSelection)   // convalida prima di Begin/modifiche: un rifiuto non lascia voci di annullamento
+        {
+            var (s0, e0) = Range;
+            foreach (var p in SelectedParagraphs())
+            {
+                int a = p == s0.P ? s0.Off : 0, b = p == e0.P ? e0.Off : ParaText.Length(p);
+                var rs = ParaText.Leaves(p).Where(l => l.End > a && l.Start < b).Select(l => l.Run).ToList();
+                if (!rs.Any(r => r.Parent is Hyperlink) && rs.Any(r => r.Parent != p)) throw new InvalidOperationException("Il testo selezionato non può diventare un collegamento qui.");
+            }
+        }
         var styleId = BuiltIns.EnsureStyle(Doc.Pkg, "Hyperlink");
         Begin();
         if (!HasSelection)

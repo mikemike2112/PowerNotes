@@ -176,4 +176,25 @@ public class BugfixCommandTests
         try { d.Save(tmp); } finally { File.Delete(tmp); }
         Assert.Contains(" nota ok", d.Pkg.MainDocumentPart!.FootnotesPart!.Footnotes!.InnerText);
     }
+
+    [Fact]
+    public void SetHyperlink_Rejected_LeavesNoUndoEntry()
+    {
+        var (d, s) = NewDoc();
+        s.Type("abc");
+        var run = d.Body.Descendants<Run>().First();
+        var ins = new InsertedRun { Author = "x", Id = "1" };
+        run.InsertBeforeSelf(ins); run.Remove(); ins.Append(run);
+        var tmp = Path.Combine(Path.GetTempPath(), "pn-hl-" + Guid.NewGuid().ToString("N") + ".docx");
+        try
+        {
+            d.Save(tmp);
+            using var d2 = WordDoc.Open(tmp);   // documento riaperto: nessuna voce di annullamento
+            var s2 = new EditorSession(d2);
+            s2.SetCaret(s2.Paragraphs()[0], 0); s2.SetCaret(s2.Paragraphs()[0], 3, true);
+            Assert.Throws<InvalidOperationException>(() => s2.SetHyperlink("https://example.com"));
+            Assert.False(d2.CanUndo);
+        }
+        finally { File.Delete(tmp); }
+    }
 }
