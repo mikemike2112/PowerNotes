@@ -34,8 +34,8 @@ public sealed partial class EditorSession
     public string? PageColor() => Doc.Pkg.MainDocumentPart?.Document?.GetFirstChild<DocumentBackground>()?.Color?.Value;
 
     /// <summary>Bordo a riquadro attorno alle pagine di tutte le sezioni (tratto singolo). hex null = nessun bordo.
-    /// ponytail: stessi lati e stile per tutti → scelta per lato e stili doppio/artistici.</summary>
-    public void SetPageBorders(string? hex, double widthPt = 0.5, double spacePt = 24, bool fromText = false)
+    /// ponytail: stessi lati e stile (singolo o doppio) per tutti → scelta per lato, stili punteggiati/artistici.</summary>
+    public void SetPageBorders(string? hex, double widthPt = 0.5, double spacePt = 24, bool fromText = false, bool doubleLine = false)
     {
         CheckHex(hex);
         if (double.IsNaN(widthPt) || double.IsNaN(spacePt)) throw new ArgumentException("Valore non valido.");
@@ -45,7 +45,7 @@ public sealed partial class EditorSession
         {
             s.GetFirstChild<PageBorders>()?.Remove();
             if (hex == null) continue;
-            BorderType B<T>() where T : BorderType, new() => new T { Val = BorderValues.Single, Size = sz, Space = sp, Color = hex.ToUpperInvariant() };
+            BorderType B<T>() where T : BorderType, new() => new T { Val = doubleLine ? BorderValues.Double : BorderValues.Single, Size = sz, Space = sp, Color = hex.ToUpperInvariant() };
             var pb = new PageBorders(B<TopBorder>(), B<LeftBorder>(), B<BottomBorder>(), B<RightBorder>()) { OffsetFrom = fromText ? PageBorderOffsetValues.Text : PageBorderOffsetValues.Page };
             var after = s.Elements().LastOrDefault(e => e is PageMargin or PaperSource or PageSize or HeaderReference or FooterReference or FootnoteProperties or EndnoteProperties or SectionType);
             if (after != null) after.InsertAfterSelf(pb); else s.InsertAt(pb, 0);

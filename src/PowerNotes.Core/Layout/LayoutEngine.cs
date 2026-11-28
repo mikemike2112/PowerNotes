@@ -296,10 +296,18 @@ public sealed class LayoutEngine
         double top = fromText ? _pg.MarT - (t == null ? 0 : Sp(t)) : t == null ? 0 : Sp(t), bottom = fromText ? _pg.Height - _pg.MarB + (bt == null ? 0 : Sp(bt)) : _pg.Height - (bt == null ? 0 : Sp(bt));
         double left = fromText ? _pg.MarL - (l == null ? 0 : Sp(l)) : l == null ? 0 : Sp(l), right = fromText ? _pg.Width - _pg.MarR + (r == null ? 0 : Sp(r)) : _pg.Width - (r == null ? 0 : Sp(r));
         double ext = Math.Max(Look(t)?.w ?? 0, Math.Max(Look(bt)?.w ?? 0, Math.Max(Look(l)?.w ?? 0, Look(r)?.w ?? 0))) / 2;   // angoli chiusi
-        if (Look(t) is { } lt) _pg.Prims.Add(new LinePrim { X1 = left - ext, X2 = right + ext, Y1 = top, Y2 = top, Width = lt.w, Color = lt.c });
-        if (Look(bt) is { } lb) _pg.Prims.Add(new LinePrim { X1 = left - ext, X2 = right + ext, Y1 = bottom, Y2 = bottom, Width = lb.w, Color = lb.c });
-        if (Look(l) is { } ll) _pg.Prims.Add(new LinePrim { X1 = left, X2 = left, Y1 = top, Y2 = bottom, Width = ll.w, Color = ll.c });
-        if (Look(r) is { } lr) _pg.Prims.Add(new LinePrim { X1 = right, X2 = right, Y1 = top, Y2 = bottom, Width = lr.w, Color = lr.c });
+        // stili doppi/tripli: due linee sottili (un terzo dello spessore) ai lati della posizione
+        bool Dbl(BorderType? b) => b?.Val?.Value is { } v && (v == BorderValues.Double || v == BorderValues.Triple || v == BorderValues.ThinThickSmallGap || v == BorderValues.ThickThinSmallGap || v == BorderValues.ThinThickThinSmallGap
+            || v == BorderValues.ThinThickMediumGap || v == BorderValues.ThickThinMediumGap || v == BorderValues.ThinThickThinMediumGap || v == BorderValues.ThinThickLargeGap || v == BorderValues.ThickThinLargeGap || v == BorderValues.ThinThickThinLargeGap);
+        void Emit(BorderType? b, bool horiz, double a1, double a2, double pos)
+        {
+            if (Look(b) is not { } lk) return;
+            if (!Dbl(b)) { _pg.Prims.Add(horiz ? new LinePrim { X1 = a1, X2 = a2, Y1 = pos, Y2 = pos, Width = lk.w, Color = lk.c } : new LinePrim { X1 = pos, X2 = pos, Y1 = a1, Y2 = a2, Width = lk.w, Color = lk.c }); return; }
+            double o = lk.w / 3;
+            foreach (var q in new[] { pos - o, pos + o })
+                _pg.Prims.Add(horiz ? new LinePrim { X1 = a1, X2 = a2, Y1 = q, Y2 = q, Width = o, Color = lk.c } : new LinePrim { X1 = q, X2 = q, Y1 = a1, Y2 = a2, Width = o, Color = lk.c });
+        }
+        Emit(t, true, left - ext, right + ext, top); Emit(bt, true, left - ext, right + ext, bottom); Emit(l, false, top, bottom, left); Emit(r, false, top, bottom, right);
     }
 
     void DrawHeaderFooter(Page pg, SectInfo s, int idx, int total)

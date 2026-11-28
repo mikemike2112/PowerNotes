@@ -197,9 +197,13 @@ static class SelfTestFeatures
         Check(s.Layout.Pages[0].Prims.OfType<LinePrim>().Count(l => l.Color == "2F5496" && l.Width == 1.5) == 4, "Bordi pagina: quattro lati disegnati");
         v.Refresh(); await Idle();
         Shot(w, Path.Combine(dir, "colore-bordi-pagina.png"));
+        Drive(i => { Set(i[0], "2F5496"); Set(i[1], "1,5"); Set(i[2], "24"); Set(i[3], "Bordo della pagina"); Set(i[4], "Doppio"); });
+        ClickButton(w, "Bordi pagina"); await Idle();
+        Check(s.Layout.Pages[0].Prims.OfType<LinePrim>().Count(l => l.Color == "2F5496") == 8, "Bordi pagina doppi: otto linee");
+        Shot(w, Path.Combine(dir, "bordi-doppi.png"));
         Check(new FileInfo(Path.Combine(dir, "colore-bordi-pagina.png")).Length > 5000, "screenshot colore e bordi di pagina salvato");
         var docx = Path.Combine(dir, "colore-bordi-pagina.docx"); w.Doc.Save(docx);
-        using (var re = WordDoc.Open(docx)) Check(new EditorSession(re).PageColor() == "FFF2CC" && new EditorSession(re).PageBorderColor() == "2F5496", "colore e bordi sopravvivono al salvataggio");
+        using (var re = WordDoc.Open(docx)) Check(new EditorSession(re).PageColor() == "FFF2CC" && new EditorSession(re).PageBorderColor() == "2F5496", "colore e bordi (doppi) sopravvivono al salvataggio");
 
         Step("fine");
         return _fail;

@@ -50,4 +50,19 @@ public class PageDecorTests
         Assert.Empty(d.Layout().Pages[0].Prims.OfType<LinePrim>().Where(l => l.Color == "0000FF"));
         Assert.Null(s.PageBorderColor()); TableCommandTests.AssertValid(d);
     }
+
+    [Fact]
+    public void PageBorders_Double_DrawsTwoThinLinesPerSide_AndReadsWordStyles()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("ciao");
+        s.SetPageBorders("00AA00", 3, 20, false, true);
+        var lines = d.Layout().Pages[0].Prims.OfType<LinePrim>().Where(l => l.Color == "00AA00").ToList();
+        Assert.Equal(8, lines.Count); Assert.All(lines, l => Assert.Equal(1.0, l.Width));
+        TableCommandTests.AssertValid(d);
+        // stile di Word letto dal file (thinThickSmallGap) → doppio
+        foreach (var b in d.Body.Descendants<PageBorders>().SelectMany(pb => pb.ChildElements.OfType<BorderType>())) b.Val = BorderValues.ThinThickSmallGap;
+        d.Touched();
+        Assert.Equal(8, d.Layout().Pages[0].Prims.OfType<LinePrim>().Count(l => l.Color == "00AA00"));
+    }
 }

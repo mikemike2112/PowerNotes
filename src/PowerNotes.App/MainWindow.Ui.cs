@@ -665,12 +665,12 @@ public partial class MainWindow
 
     void PageBorders_Click()
     {
-        var d = new FormDialog(this, "Bordi pagina", new FormField("Colore (RRGGBB, vuoto = nessun bordo)", _s.PageBorderColor() ?? ""), new FormField("Spessore (pt)", "0,5"), new FormField("Distanza (pt, max 31)", "24"), new FormField("Misura da", "Bordo della pagina", "Bordo della pagina", "Testo"));
+        var d = new FormDialog(this, "Bordi pagina", new FormField("Colore (RRGGBB, vuoto = nessun bordo)", _s.PageBorderColor() ?? ""), new FormField("Spessore (pt)", "0,5"), new FormField("Distanza (pt, max 31)", "24"), new FormField("Misura da", "Bordo della pagina", "Bordo della pagina", "Testo"), new FormField("Stile", "Singolo", "Singolo", "Doppio"));
         if (d.ShowDialog() != true) return;
         string c = d.Values[0].Trim().TrimStart('#');
         if (!double.TryParse(d.Values[1].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) || !double.TryParse(d.Values[2].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sp))
         { ThemedDialog.Show(this, "Spessore e distanza devono essere numeri.", "Bordi pagina"); return; }
-        Do(() => _s.SetPageBorders(c.Length == 0 ? null : c, w, sp, d.Values[3] == "Testo"));
+        Do(() => _s.SetPageBorders(c.Length == 0 ? null : c, w, sp, d.Values[3] == "Testo", d.Values[4] == "Doppio"));
     }
 
     void WordCount_Click()
