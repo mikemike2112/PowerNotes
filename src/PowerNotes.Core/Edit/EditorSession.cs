@@ -683,6 +683,7 @@ public sealed partial class EditorSession
     public void InsertFootnote(string text)
     {
         if (Caret.P.Ancestors<Body>().Count() == 0 || Caret.P.Ancestors<Footnote>().Any()) throw new InvalidOperationException("Le note si inseriscono solo nel corpo del documento.");
+        text = XmlOps.Clean(text ?? "");   // caratteri di controllo non ammessi in XML: il file non si salverebbe più
         Begin();
         var main = Doc.Pkg.MainDocumentPart!;
         const string Wns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";

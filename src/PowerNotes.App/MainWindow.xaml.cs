@@ -180,7 +180,7 @@ public partial class MainWindow : Window
     void Do(Action a)
     {
         try { a(); }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException)   // ExternalException: appunti bloccati da un altro programma
         { ThemedDialog.Show(this, ex.Message, "PowerNotes", MessageBoxButton.OK, MessageBoxImage.Warning); }
         View.Refresh(true);
         View.Focus();

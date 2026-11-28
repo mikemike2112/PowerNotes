@@ -689,7 +689,7 @@ public partial class MainWindow
         if (col.Length != 0 && (col.Length != 6 || !col.All(Uri.IsHexDigit))) { ThemedDialog.Show(this, "Colore non valido: usa 6 cifre esadecimali.", "Carattere"); return; }
         Do(() => _s.Batch(() =>
         {
-            _s.SetFont(v[0].Trim()); _s.SetSize(size);
+            if (v[0].Trim().Length > 0) _s.SetFont(v[0].Trim()); _s.SetSize(size);   // nome vuoto: tipo di carattere invariato
             bool b = v[1].StartsWith("Grassetto"), i = v[1].EndsWith("corsivo") || v[1] == "Corsivo";
             _s.ApplyRun(r => { r.Bold = new DocumentFormat.OpenXml.Wordprocessing.Bold { Val = b }; r.Italic = new DocumentFormat.OpenXml.Wordprocessing.Italic { Val = i };
                 r.Underline = new DocumentFormat.OpenXml.Wordprocessing.Underline { Val = v[4] == "Sì" ? DocumentFormat.OpenXml.Wordprocessing.UnderlineValues.Single : DocumentFormat.OpenXml.Wordprocessing.UnderlineValues.None };

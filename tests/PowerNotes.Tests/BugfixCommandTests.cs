@@ -156,4 +156,24 @@ public class BugfixCommandTests
         s.Type("a\nb\tc");
         Assert.All(d.Body.Descendants<Run>().Where(r => r.Descendants<Text>().Any()), r => Assert.NotNull(r.RunProperties?.Bold));
     }
+
+    [Fact]
+    public void Layout_TableWithEmptyRow_DoesNotThrow()
+    {
+        var (d, s) = NewDoc();
+        s.InsertTable(2, 2);
+        d.Body.Descendants<TableRow>().First().RemoveAllChildren<TableCell>();
+        Assert.NotEmpty(d.Layout().Pages);
+    }
+
+    [Fact]
+    public void InsertFootnote_ControlChars_AreStripped()
+    {
+        var (d, s) = NewDoc();
+        s.Type("corpo");
+        s.InsertFootnote("nota" + (char)1 + " ok");
+        var tmp = Path.Combine(Path.GetTempPath(), "pn-fn-" + Guid.NewGuid().ToString("N") + ".docx");
+        try { d.Save(tmp); } finally { File.Delete(tmp); }
+        Assert.Contains(" nota ok", d.Pkg.MainDocumentPart!.FootnotesPart!.Footnotes!.InnerText);
+    }
 }
