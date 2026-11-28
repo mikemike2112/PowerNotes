@@ -169,13 +169,14 @@ public sealed partial class EditorSession
         bool plain = !text.Contains('\n') && !text.Contains('\t') && !text.Contains('\r');
         Begin(plain && !HasSelection ? "type" : null);
         if (HasSelection) DeleteSelectionCore();
+        var pend = Pending;   // Set() lo azzera a ogni a capo/tab: lo riapplichiamo a tutti i pezzi
         foreach (var part in System.Text.RegularExpressions.Regex.Split(text.Replace("\r\n", "\n").Replace('\r', '\n'), "(\n|\t)"))
         {
             if (part == "\n") EnterCore();
             else if (part == "\t") { XmlOps.InsertTab(Caret.P, Caret.Off); Set(new Pos(Caret.P, Caret.Off + 1)); }
             else if (part.Length > 0)
             {
-                XmlOps.InsertText(Caret.P, Caret.Off, part, Pending);
+                XmlOps.InsertText(Caret.P, Caret.Off, part, pend);
                 Set(new Pos(Caret.P, Caret.Off + part.Length));
             }
         }

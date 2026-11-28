@@ -74,7 +74,9 @@ public sealed class WordDoc : IDisposable
                 File.WriteAllBytes(tmp, outMs.ToArray());
             }
             // verifica che il file scritto si riapra
-            using (var chk = WordprocessingDocument.Open(tmp, false)) { _ = chk.MainDocumentPart!.Document!.Body; }
+            try { using var chk = WordprocessingDocument.Open(tmp, false); _ = chk.MainDocumentPart!.Document!.Body; }
+            catch (Exception e) when (e is InvalidDataException or OpenXmlPackageException or System.Xml.XmlException or NullReferenceException or FileFormatException)
+            { throw new IOException("Il file scritto non risulta valido: " + e.Message, e); }   // il sorgente non è stato toccato
             if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
         }
         finally { if (File.Exists(tmp)) { try { File.Delete(tmp); } catch (IOException) { } } }

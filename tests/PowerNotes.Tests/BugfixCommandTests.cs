@@ -107,10 +107,15 @@ public class BugfixCommandTests
     {
         var (d, s) = NewDoc();
         s.Type("ciao");
-        d.Save(Path.Combine(Path.GetTempPath(), "pn-ra-" + Guid.NewGuid().ToString("N") + ".docx"));
-        Assert.False(d.Dirty);
-        Assert.Equal(0, s.ReplaceAll("zebra", "x", false));
-        Assert.False(d.Dirty);
+        var tmp = Path.Combine(Path.GetTempPath(), "pn-ra-" + Guid.NewGuid().ToString("N") + ".docx");
+        try
+        {
+            d.Save(tmp);
+            Assert.False(d.Dirty);
+            Assert.Equal(0, s.ReplaceAll("zebra", "x", false));
+            Assert.False(d.Dirty);
+        }
+        finally { File.Delete(tmp); }
     }
 
     [Fact]
@@ -123,5 +128,32 @@ public class BugfixCommandTests
         Assert.Throws<InvalidOperationException>(() => s.InsertSectionBreak(false));
         Assert.Throws<InvalidOperationException>(() => s.InsertImageData([0x89, (byte)'P', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0], "x"));
         Assert.Empty(d.Pkg.MainDocumentPart!.ImageParts);
+    }
+
+    [Fact]
+    public void Save_Failure_LeavesOriginalUntouchedAndNoTemp()
+    {
+        var (d, s) = NewDoc();
+        s.Type("nuovo");
+        var dir = Path.Combine(Path.GetTempPath(), "pn-sv-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
+        var f = Path.Combine(dir, "a.docx");
+        try
+        {
+            File.WriteAllText(f, "originale"); File.SetAttributes(f, FileAttributes.ReadOnly);
+            Assert.ThrowsAny<IOException>(() => { try { d.Save(f); } catch (UnauthorizedAccessException e) { throw new IOException(e.Message); } });
+            File.SetAttributes(f, FileAttributes.Normal);
+            Assert.Equal("originale", File.ReadAllText(f));
+            Assert.Single(Directory.GetFiles(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Type_Multiline_KeepsPendingFormat()
+    {
+        var (d, s) = NewDoc();
+        s.ToggleBold();
+        s.Type("a\nb\tc");
+        Assert.All(d.Body.Descendants<Run>().Where(r => r.Descendants<Text>().Any()), r => Assert.NotNull(r.RunProperties?.Bold));
     }
 }
