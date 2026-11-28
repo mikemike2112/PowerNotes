@@ -29,6 +29,8 @@ OK    Elimina commento (evidenziazione tolta)
 OK    Colore pagina applicato e disegnato
 OK    Bordi pagina: quattro lati disegnati
 OK    Bordi pagina doppi: otto linee
+OK    Filigrana diagonale disegnata
+OK    Filigrana rimossa
 OK    screenshot colore e bordi di pagina salvato
 OK    colore e bordi (doppi) sopravvivono al salvataggio
 PASSO IN CORSO: fine

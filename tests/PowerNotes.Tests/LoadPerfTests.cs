@@ -61,7 +61,7 @@ public class LoadPerfTests(ITestOutputHelper log)
         var pdf = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout()); log.WriteLine($"PDF: {sw.ElapsedMilliseconds} ms, {pdf.Length / 1024} KB");
     }
 
-    static string Sig(PowerNotes.Core.Layout.LayoutResult l) => string.Join("\n", l.Pages.Select(p => p.Index + ":" + string.Join(";", p.Prims.OfType<PowerNotes.Core.Layout.TextPrim>().Select(t => $"{t.Text}@{t.X:0.0},{t.Baseline:0.0}"))));
+    static string Sig(PowerNotes.Core.Layout.LayoutResult l) => string.Join("", l.Pages.Select(p => p.Index + ":" + string.Join(";", p.Prims.Select(x => x switch { PowerNotes.Core.Layout.TextPrim t => $"{t.Text}@{t.X:0.0},{t.Baseline:0.0}", PowerNotes.Core.Layout.RectPrim r => $"R{r.X:0.0},{r.Y:0.0},{r.W:0.0},{r.H:0.0}{r.Fill}", PowerNotes.Core.Layout.LinePrim ln => $"L{ln.X1:0.0},{ln.Y1:0.0},{ln.X2:0.0},{ln.Y2:0.0}", _ => x.GetType().Name })) + "|" + p.Lines.Count + "|" + p.Cells.Count + "|" + string.Join(",", p.Lines.Select(q => q.PageIndex + ":" + q.Start + "-" + q.End + "@" + q.Y.ToString("0.0")))));
 
     [Fact]
     public void ParagraphCache_GivesSameLayoutAsFreshLoad_AfterEdits()
@@ -84,5 +84,34 @@ public class LoadPerfTests(ITestOutputHelper log)
         var path2 = Path.Combine(Path.GetTempPath(), "pn-pc2-" + Guid.NewGuid().ToString("N") + ".docx");
         try { var cached2 = Sig(d.Layout()); d.Save(path2); using var fresh2 = WordDoc.Open(path2); Assert.Equal(Sig(fresh2.Layout()), cached2); }
         finally { File.Delete(path2); }
+    }
+
+    [Fact]
+    public void PageReuse_GivesSameLayoutAsFreshLoad_AfterLineMovingEdits()
+    {
+        using var d = Build(500);
+        var s = new EditorSession(d); string Fresh()
+        {
+            var path = Path.Combine(Path.GetTempPath(), "pn-pr-" + Guid.NewGuid().ToString("N") + ".docx");
+            try { d.Save(path); using var fr = WordDoc.Open(path); return Sig(fr.Layout()); } finally { File.Delete(path); }
+        }
+        void Check(string what) { var inc = Sig(d.Layout()); Assert.True(inc == Fresh(), "layout incrementale diverso da quello da zero dopo: " + what); }
+        _ = d.Layout();
+        Check("nessuna modifica");
+        s.SetCaret(s.Paragraphs()[100], 30); s.Type("x"); Check("un carattere");
+        s.Type(" testo aggiunto abbastanza lungo da far andare a capo la riga e spostare tutto quello che segue nelle pagine successive"); Check("riga in più");
+        s.Enter(); Check("Invio");
+        s.SetCaret(s.Paragraphs()[200], 0); s.InsertPageBreak(); Check("interruzione di pagina");
+        var ps = s.Paragraphs(); s.SetCaret(ps[50], 5); s.SetCaret(ps[80], 5, true); s.DeleteSelection(); Check("cancellazione di 30 paragrafi");
+        s.Undo(); Check("annulla"); s.Redo(); Check("ripeti");
+        s.SetCaret(s.Paragraphs()[300], 0); s.InsertTable(2, 2); Check("tabella nuova");
+        s.SetCaret(s.Paragraphs()[10], 0); s.SetCaret(s.Paragraphs()[12], 3, true); s.ToggleBold(); Check("grassetto su tre paragrafi");
+        s.SetCaret(s.Paragraphs()[20], 0); s.ToggleList("decimal"); Check("elenco numerato");
+        s.SetCaret(s.Paragraphs()[400], 3); s.InsertFootnote("nota"); Check("nota a piè di pagina");
+        s.SetCaret(s.Paragraphs()[60], 3); s.SetCaret(s.Paragraphs()[60], 9, true); s.SetFont("Arial"); s.SetSize(14); Check("font e dimensione");
+        s.InsertPageNumber(); Check("numero di pagina");
+        s.SetPageSetup(new EditorSession.PageInfo(500, 700, false, 60, 60, 60, 60)); Check("cambio pagina");
+        s.SetColumns(2); Check("colonne");
+        s.SetColumns(1); Check("colonne tolte");
     }
 }

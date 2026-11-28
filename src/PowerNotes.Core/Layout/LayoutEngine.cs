@@ -94,6 +94,7 @@ public sealed class LayoutEngine
         var body = main.Document?.Body;
         _body = new Ctx { St = _st, Part = main, Notes = new(), ENotes = new() };
         _pcache = PCaches.GetOrCreateValue(_doc);
+        PageCaches.TryGetValue(_doc, out _pageOld); _cmtCount = (_cmt ??= CommentRanges()).Count;
         lock (_pcache) _pgen = (_pcache.Count > 0 ? _pcache.Values.Max(v => v.Gen) : 0) + 1;
         _psig = (main.StyleDefinitionsPart?.Styles?.OuterXml ?? "") + (main.NumberingDefinitionsPart?.Numbering?.OuterXml ?? "") + (main.DocumentSettingsPart?.Settings?.OuterXml ?? "");
         var sections = new List<(SectInfo sec, List<OpenXmlElement> blocks)>();
@@ -122,12 +123,12 @@ public sealed class LayoutEngine
             first = false;
             var built = new List<Block>();
             foreach (var b in blocks)
-                built.Add(b is Paragraph p ? BuildPara(p, _left, _width, null, _body) : BuildTable((Table)b, _left, _width, _body));
+                built.Add(b is Paragraph p ? BuildPara(p, _left, _width, null, _body) : BuildTableCached((Table)b, _left, _width, _body));
             PlaceBlocks(built);
         }
         lock (_pcache) foreach (var k in _pcache.Where(kv => kv.Value.Gen != _pgen).Select(kv => kv.Key).ToList()) _pcache.Remove(k);   // paragrafi spariti
         PlaceEndnotes();
-        FlushNotes();
+        FlushNotes(); FinishPage(); PageCaches.AddOrUpdate(_doc, _pageNew);
         if (_res.Pages.Count == 0) { _sec = ReadSect(null, null); NewPage(false, true, true); }
         // intestazioni e piè di pagina: ora si conosce il totale
         int total = _res.Pages.Count;
@@ -254,6 +255,71 @@ public sealed class LayoutEngine
         return Math.Max(pa, pb) - prev.After;
     }
 
+    /// <summary>Tabella del corpo con la stessa cache dei paragrafi: stesso XML, posizione e larghezza → stesso TableL (così le pagine che la contengono si riusano).
+    /// Non si memorizza se contiene paragrafi non cacheabili (numerati, campi, note, ancorati).</summary>
+    TableL BuildTableCached(Table t, double x, double width, Ctx c)
+    {
+        if (_pcache == null || c != _body) return BuildTable(t, x, width, c);
+        string xml = t.OuterXml;
+        PCacheEntry? e; lock (_pcache) _pcache.TryGetValue(t, out e);
+        if (e != null && e.X == x && e.W == width && e.Sig == _psig && e.Xml == xml && e.Para is TableL tc) { e.Gen = _pgen; return tc; }
+        _unc = false;
+        var tl = BuildTable(t, x, width, c);
+        lock (_pcache) { if (!_unc) _pcache[t] = new PCacheEntry { Xml = xml, X = x, W = width, Sig = _psig, Para = tl, Gen = _pgen }; else _pcache.Remove(t); }
+        return tl;
+    }
+
+    // ---- riuso delle pagine: se la sequenza di righe posizionate su una pagina è identica a quella del layout precedente (stessi ParaL della cache, stesse y), si riusano primitive e righe ----
+    // ponytail: solo pagine di soli paragrafi semplici (niente tabelle, note, oggetti ancorati, colonne, numeri di riga, commenti) → estendere a tabelle e numerazioni
+    sealed class PageEntry { public List<(Block P, int From, int To, double Y)> Ops = new(); public double W, H, L, R, T, B, LastY; public List<Prim> Prims = new(); public List<LineBox> Lines = new(); public List<(double X, double Y, double W, double H)> Cells = new(); }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WordprocessingDocument, Dictionary<int, PageEntry>> PageCaches = new();
+    Dictionary<int, PageEntry>? _pageOld; readonly Dictionary<int, PageEntry> _pageNew = new();
+    readonly List<(Block P, int From, int To, double Y)> _ops = new();
+    bool _opsOk = true; int _cmtCount;
+
+    void EmitPara(ParaL p, int from, int to, double y) { FlushOps(); EmitParaX(p, from, to, y); }
+
+    /// <summary>Emette subito le righe in attesa e rende la pagina non riusabile (c'è altro contenuto, o non è semplice).</summary>
+    void FlushOps()
+    {
+        var ops = _ops.ToList(); _ops.Clear(); _opsOk = false;
+        foreach (var o in ops) EmitOp(o);
+    }
+
+    void EmitOp((Block P, int From, int To, double Y) o) { if (o.P is ParaL pl) EmitParaX(pl, o.From, o.To, o.Y); else EmitTableX((TableL)o.P, o.From, o.To, o.Y); }
+
+    void DeferTable(TableL t, int r0, int r1, double y)
+    {
+        if (_opsOk && _sec.Cols == 1 && _sec.LnBy == 0 && _cmtCount == 0 && _col == 0 && _pageNotes.Count == 0) _ops.Add((t, r0, r1, y));
+        else EmitTable(t, r0, r1, y);
+    }
+
+    void DeferPara(ParaL p, int from, int to, double y)
+    {
+        if (_opsOk && _sec.Cols == 1 && _sec.LnBy == 0 && _cmtCount == 0 && _col == 0 && p.Floats.Count == 0 && _pageNotes.Count == 0) _ops.Add((p, from, to, y));
+        else EmitPara(p, from, to, y);
+    }
+
+    void FinishPage()
+    {
+        if (_pg == null) return;
+        if (_ops.Count == 0) { _opsOk = true; return; }
+        var ops = _ops.ToList(); _ops.Clear(); _opsOk = true;
+        PageEntry? old = null; _pageOld?.TryGetValue(_pg.Index, out old);
+        bool same = old != null && old.Ops.Count == ops.Count && old.W == _pg.Width && old.H == _pg.Height && old.L == _pg.MarL && old.R == _pg.MarR && old.T == _pg.MarT && old.B == _pg.MarB;
+        if (same) for (int i = 0; i < ops.Count && same; i++) { var a = old!.Ops[i]; var b = ops[i]; same = ReferenceEquals(a.P, b.P) && a.From == b.From && a.To == b.To && a.Y == b.Y; }
+        if (same)
+        {
+            _pg.Prims.AddRange(old!.Prims); _pg.Cells.AddRange(old.Cells);
+            foreach (var lb in old.Lines) { _pg.Lines.Add(lb); _res.Register(lb); }
+            _lastLineY = old.LastY; _pageNew[_pg.Index] = old;
+            return;
+        }
+        int p0 = _pg.Prims.Count, l0 = _pg.Lines.Count, c0 = _pg.Cells.Count;
+        foreach (var o in ops) EmitOp(o);
+        _pageNew[_pg.Index] = new PageEntry { Ops = ops, W = _pg.Width, H = _pg.Height, L = _pg.MarL, R = _pg.MarR, T = _pg.MarT, B = _pg.MarB, LastY = _lastLineY, Prims = _pg.Prims.GetRange(p0, _pg.Prims.Count - p0), Lines = _pg.Lines.GetRange(l0, _pg.Lines.Count - l0), Cells = _pg.Cells.GetRange(c0, _pg.Cells.Count - c0) };
+    }
+
     void NewPage(bool addPage, bool hard, bool first)
     {
         if (!first && !hard && _sec.Cols > 1 && _col < _sec.Cols - 1)
@@ -261,7 +327,7 @@ public sealed class LayoutEngine
             _col++; _colShift = _col * (_sec.ColW + _sec.ColGap); _y = _top; _pageHasBody = false; _hardTop = false;   // colonna successiva sulla stessa pagina
             return;
         }
-        FlushNotes();
+        FlushNotes(); FinishPage();
         _col = 0; _colShift = 0;
         _secPageIdx = first ? 0 : _secPageIdx + 1;
         _pg = new Page { Index = _res.Pages.Count, Number = _res.Pages.Count + 1, Width = _sec.W, Height = _sec.H, MarL = _sec.Left + _sec.Gutter, MarR = _sec.Right, MarT = _sec.Top, MarB = _sec.Bottom };
@@ -439,7 +505,7 @@ public sealed class LayoutEngine
                 if (p.Lines[e - 1].PageBreakAfter) break;
             }
             CommitNotes(p, i, e);
-            EmitPara(p, i, e, _y);
+            DeferPara(p, i, e, _y);
             _pageHasBody = true;
             _y = yy;
             bool brk = p.Lines[e - 1].PageBreakAfter;
@@ -467,9 +533,9 @@ public sealed class LayoutEngine
             if (_y + h > _bottom + 0.01 && _pageHasBody)
             {
                 NewPage(true, false, false);
-                if (hdr > 0 && r >= hdr && hdrH + h < _bottom - _top) { EmitTable(t, 0, hdr, _y); _y += hdrH; }
+                if (hdr > 0 && r >= hdr && hdrH + h < _bottom - _top) { DeferTable(t, 0, hdr, _y); _y += hdrH; }
             }
-            EmitTable(t, r, end + 1, _y);
+            DeferTable(t, r, end + 1, _y);
             _y += h; _pageHasBody = true;
             r = end + 1;
         }
@@ -567,6 +633,7 @@ public sealed class LayoutEngine
     void FlushNotes()
     {
         if (_pageNotes.Count == 0 || _pg == null) return;
+        FlushOps();
         var save = _colShift; _colShift = 0;
         double y0 = _pageBottom - _noteTotal;
         _pg.Prims.Add(new LinePrim { X1 = _pg.MarL, X2 = _pg.MarL + 144, Y1 = y0 + 3, Y2 = y0 + 3, Width = 0.5 });
@@ -666,7 +733,7 @@ public sealed class LayoutEngine
         ["darkYellow"] = "808000", ["darkGray"] = "808080", ["lightGray"] = "C0C0C0", ["black"] = "000000", ["white"] = "FFFFFF"
     };
 
-    void EmitPara(ParaL p, int from, int to, double y)
+    void EmitParaX(ParaL p, int from, int to, double y)
     {
         double paraTopY = y;
         if (from == 0 && p.Floats.Count > 0) EmitFloats(p, y, true);
@@ -738,6 +805,11 @@ public sealed class LayoutEngine
     }
 
     void EmitTable(TableL t, int r0, int r1, double y)
+    {
+        FlushOps(); EmitTableX(t, r0, r1, y);
+    }
+
+    void EmitTableX(TableL t, int r0, int r1, double y)
     {
         double yy = y;
         var rowY = new double[t.Rows.Count + 1];
@@ -812,16 +884,16 @@ public sealed class LayoutEngine
 
     // ---- cache dei paragrafi del corpo fra un layout e il successivo (digitare un carattere ricostruisce un solo paragrafo) ----
     // ponytail: solo paragrafi semplici del corpo (non in tabella, senza numerazione, campi, note, oggetti ancorati, fine sezione) → estendere a celle e numerazioni con contatori
-    sealed class PCacheEntry { public string Xml = ""; public double X, W; public string Sig = ""; public ParaL Para = null!; public int Gen; }
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WordprocessingDocument, Dictionary<Paragraph, PCacheEntry>> PCaches = new();
-    Dictionary<Paragraph, PCacheEntry>? _pcache; string _psig = ""; int _pgen; bool _unc;
+    sealed class PCacheEntry { public string Xml = ""; public double X, W; public string Sig = ""; public Block Para = null!; public int Gen; }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WordprocessingDocument, Dictionary<OpenXmlElement, PCacheEntry>> PCaches = new();
+    Dictionary<OpenXmlElement, PCacheEntry>? _pcache; string _psig = ""; int _pgen; bool _unc;
 
     ParaL BuildPara(Paragraph p, double x, double width, string? tableStyle, Ctx c)
     {
         if (_pcache == null || c != _body || tableStyle != null) return BuildParaCore(p, x, width, tableStyle, c);
         string xml = p.OuterXml;
         PCacheEntry? e; lock (_pcache) _pcache.TryGetValue(p, out e);
-        if (e != null && e.X == x && e.W == width && e.Sig == _psig && e.Xml == xml) { e.Gen = _pgen; return e.Para; }
+        if (e != null && e.X == x && e.W == width && e.Sig == _psig && e.Xml == xml && e.Para is ParaL ecached) { e.Gen = _pgen; return ecached; }
         _unc = false;
         var para = BuildParaCore(p, x, width, tableStyle, c);
         lock (_pcache) { if (!_unc) _pcache[p] = new PCacheEntry { Xml = xml, X = x, W = width, Sig = _psig, Para = para, Gen = _pgen }; else _pcache.Remove(p); }
