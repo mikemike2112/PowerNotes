@@ -160,4 +160,19 @@ public class StatsExtraTests
         Assert.Equal(2 + 3 + 2, s.Stats(false, true).Words);
         Assert.Equal(2, s.Stats().Words);
     }
+
+    [Fact]
+    public void GoToRevision_AdjacentRevisions_StepsOneByOne()
+    {
+        const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"", At = "w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"";
+        var (d, s) = TableCommandTests.NewDoc();
+        var first = d.Body.Elements<Paragraph>().First();
+        first.InsertBeforeSelf(new Paragraph($"<w:p {W}><w:r><w:t>ab</w:t></w:r><w:ins w:id=\"1\" {At}><w:r><w:t>NEW</w:t></w:r></w:ins><w:del w:id=\"2\" {At}><w:r><w:delText>OLD</w:delText></w:r></w:del></w:p>"));
+        first.Remove(); d.Touched();
+        var p = s.Paragraphs()[0]; s.SetCaret(p, 0);
+        Assert.True(s.GoToRevision(true)); Assert.Equal("NEW", s.SelectedText());
+        Assert.True(s.GoToRevision(true)); Assert.False(s.HasSelection); Assert.Equal(5, s.Caret.Off);   // cancellazione adiacente
+        Assert.False(s.GoToRevision(true));
+        Assert.True(s.GoToRevision(false)); Assert.Equal("NEW", s.SelectedText());
+    }
 }

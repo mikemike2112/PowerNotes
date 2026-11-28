@@ -176,7 +176,7 @@ public sealed partial class EditorSession
         var cand = new List<(Paragraph P, int S, int E, (int, int) Key)>();
         foreach (var e in Doc.Body.Descendants().Where(IsRevMarker))
             if (RevSpan(e) is { } sp && ps.IndexOf(sp.P) is var pi and >= 0) cand.Add((sp.P, sp.S, sp.E, (pi, sp.S)));
-        var pick = next ? cand.Where(c => c.Key.CompareTo(curE) > 0).OrderBy(c => c.Key).Cast<(Paragraph P, int S, int E, (int, int) Key)?>().FirstOrDefault()
+        var pick = next ? cand.Where(c => HasSelection ? c.Key.CompareTo(curE) >= 0 && c.Key.CompareTo(cur) > 0 : c.Key.CompareTo(cur) > 0).OrderBy(c => c.Key).Cast<(Paragraph P, int S, int E, (int, int) Key)?>().FirstOrDefault()
                          : cand.Where(c => c.Key.CompareTo(cur) < 0).OrderByDescending(c => c.Key).Cast<(Paragraph P, int S, int E, (int, int) Key)?>().FirstOrDefault();
         if (pick is not { } t) return false;
         SetCaret(t.P, t.S); SetCaret(t.P, t.E, true);

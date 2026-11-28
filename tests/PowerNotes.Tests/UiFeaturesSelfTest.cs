@@ -12,6 +12,8 @@ public class UiFeaturesSelfTest
     {
         using var lk = UiLock.Acquire();
         var exe = Directory.GetFiles(Path.Combine(TestPaths.Root, "src", "PowerNotes.App", "bin"), "PowerNotes.exe", SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).First();
+        var newest = Directory.GetFiles(Path.Combine(TestPaths.Root, "src"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains(@"obj\") && !f.Contains(@"bin\")).Max(File.GetLastWriteTimeUtc);
+        Assert.True(File.GetLastWriteTimeUtc(exe) >= newest, "PowerNotes.exe più vecchio dei sorgenti: ricompila src/PowerNotes.App (-c Release) prima di lanciare il test UI.");
         var dir = Path.Combine(TestPaths.Root, "docs", "features-ui");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         var settings = Path.Combine(Path.GetTempPath(), "pn-uifeat-" + Guid.NewGuid().ToString("N") + ".json");

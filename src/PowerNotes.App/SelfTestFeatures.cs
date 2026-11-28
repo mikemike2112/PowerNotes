@@ -42,12 +42,50 @@ static class SelfTestFeatures
     const string At = "w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"";
     static Paragraph RevPara(int id) => new($"<w:p {W}><w:r><w:t>ab</w:t></w:r><w:ins w:id=\"{id}\" {At}><w:r><w:t>NEW</w:t></w:r></w:ins><w:del w:id=\"{id + 1}\" {At}><w:r><w:delText>OLD</w:delText></w:r></w:del></w:p>");
 
+    static string _step = "avvio", _dir = "";
+    static void Step(string name) { _step = name; Flush(); }
+    static void Flush()
+    {
+        try { File.WriteAllLines(Path.Combine(_dir, "selftest.txt"), Log.Append("PASSO IN CORSO: " + _step)); } catch (IOException) { }
+    }
+
+    /// <summary>Guardiano: una finestra modale rimasta aperta oltre 6 s (messaggio, FormDialog senza comando che la chiuda) viene fotografata, chiusa e segnata FALLITO; scaduti i 150 s totali si esce con screenshot.</summary>
+    static void StartWatchdog(MainWindow w)
+    {
+        var seen = new Dictionary<Window, DateTime>(); var start = DateTime.UtcNow; int shots = 0;
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        t.Tick += (_, _) =>
+        {
+            foreach (var d in Application.Current.Windows.OfType<Window>().Where(x => x.IsVisible && x != w && x is not FindDialog).ToList())
+            {
+                if (!seen.TryGetValue(d, out var since)) { seen[d] = DateTime.UtcNow; continue; }
+                if (DateTime.UtcNow - since < TimeSpan.FromSeconds(6)) continue;
+                var texts = new List<string>(); void Walk(DependencyObject o) { for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(o); i++) { var c = System.Windows.Media.VisualTreeHelper.GetChild(o, i); if (c is TextBlock tb) texts.Add(tb.Text); Walk(c); } }
+                try { Walk(d); } catch (InvalidOperationException) { }
+                Log.Add($"FALLITO finestra modale bloccata al passo '{_step}': '{d.Title}' {string.Join(" / ", texts)}"); _fail++;
+                try { DialogShot.Capture(d, Path.Combine(_dir, $"modale-{++shots}.png")); } catch (Exception) { }
+                try { d.DialogResult = false; } catch (InvalidOperationException) { }
+                try { d.Close(); } catch (InvalidOperationException) { }
+                seen.Remove(d); Flush();
+            }
+            if (DateTime.UtcNow - start > TimeSpan.FromSeconds(150))
+            {
+                Log.Add($"FALLITO tempo scaduto al passo '{_step}'"); _fail++;
+                try { Shot(w, Path.Combine(_dir, "scaduto.png")); } catch (Exception) { }
+                Flush(); Environment.Exit(98);
+            }
+            Flush();
+        };
+        t.Start();
+    }
+
     public static async Task<int> Run(MainWindow w, string dir)
     {
         Directory.CreateDirectory(dir);
+        _dir = dir; StartWatchdog(w);
         var v = w.View; v.Focus(); await Idle();
 
-        // ---- Trova dopo Nuovo e dopo Apri ----
+        Step("Trova dopo Nuovo e dopo Apri");
         var before = w.Session;
         w.NewDocument(); await Idle();
         Check(!ReferenceEquals(before, w.Session), "Nuovo: sessione nuova");
@@ -82,7 +120,7 @@ static class SelfTestFeatures
         File.Delete(tmp);
 
         var s = w.Session;
-        // ---- Data e ora, Simbolo ----
+        Step("Data e ora, Simbolo");
         s.SetCaret(s.Paragraphs()[^1], ParaText.Length(s.Paragraphs()[^1])); await Idle();
         w.SelectTab("Inserisci"); await Idle();
         Drive(i => ((ComboBox)i[0]).SelectedIndex = 1);   // data estesa (contiene l'anno)
@@ -94,7 +132,7 @@ static class SelfTestFeatures
         s.Undo(); await Idle();
         Check(!Doc(w).Contains("€") && Doc(w).Contains(DateTime.Now.Year.ToString()), "Annulla toglie solo il simbolo");
 
-        // ---- Imposta pagina: voce Personalizzato ----
+        Step("Imposta pagina: voce Personalizzato");
         w.SelectTab("Layout"); await Idle();
         s.SetPageSetup(new EditorSession.PageInfo(500, 700, false, 56, 56, 56, 56)); v.Refresh(); await Idle();
         Drive(i => Check(i[0] is ComboBox cb && cb.SelectedItem is string t && t.StartsWith("Personalizzato"), "Imposta pagina propone la voce Personalizzato"));
@@ -106,7 +144,7 @@ static class SelfTestFeatures
         pg = s.GetPageSetup();
         Check(Math.Abs(pg.Width - 595.3) < 1 && Math.Abs(pg.Height - 841.9) < 1, $"A4 scelto dall'elenco ({pg.Width}x{pg.Height})");
 
-        // ---- Freccia giù con piè di pagina ----
+        Step("Freccia giù con piè di pagina");
         w.SelectTab("Inserisci"); await Idle(); ClickButton(w, "Numero di pagina"); await Idle();
         var last = s.Paragraphs()[^1]; s.SetCaret(last, ParaText.Length(last)); v.Refresh(); await Idle();
         for (int k = 0; k < 3; k++) { KeyDown(v, Key.Down); await Idle(); }
@@ -115,7 +153,7 @@ static class SelfTestFeatures
         KeyDown(v, Key.Up); await Idle();
         Check(!s.EditingHF, "Freccia su resta nel corpo");
 
-        // ---- Revisione: Accetta/Rifiuta, Precedente/Successiva ----
+        Step("Revisione: Accetta/Rifiuta, Precedente/Successiva");
         w.SelectTab("Revisione"); await Idle();
         w.Doc.Body.PrependChild(RevPara(701)); w.Doc.Touched(); v.Refresh(); await Idle();
         var rp = s.Paragraphs()[0]; s.SetCaret(rp, 0); await Idle();
@@ -139,7 +177,7 @@ static class SelfTestFeatures
         ClickButton(w, "Rifiuta tutte le modifiche"); await Idle();
         Check(s.RevisionCount() == 0 && ParaText.Text(s.Paragraphs()[0]) == "abOLD", "Rifiuta tutte");
 
-        // ---- Nuovo commento con autore ----
+        Step("Nuovo commento con autore");
         var p0 = s.Paragraphs()[0]; s.SetCaret(p0, 0); s.SetCaret(p0, 2, true); await Idle();
         Drive(i => { Set(i[0], "Controlla qui"); Set(i[1], "Tester"); });
         ClickButton(w, "Nuovo commento"); await Idle();
@@ -149,7 +187,7 @@ static class SelfTestFeatures
         ClickButton(w, "Elimina commento"); await Idle();
         Check(s.Comments().Count == 0, "Elimina commento");
 
-        // ---- Colore e Bordi di pagina + screenshot ----
+        Step("Colore e Bordi di pagina + screenshot");
         w.SelectTab("Layout"); await Idle();
         Drive(i => Set(i[0], "FFF2CC"));
         ClickButton(w, "Colore pagina"); await Idle();
@@ -163,7 +201,7 @@ static class SelfTestFeatures
         var docx = Path.Combine(dir, "colore-bordi-pagina.docx"); w.Doc.Save(docx);
         using (var re = WordDoc.Open(docx)) Check(new EditorSession(re).PageColor() == "FFF2CC" && new EditorSession(re).PageBorderColor() == "2F5496", "colore e bordi sopravvivono al salvataggio");
 
-        File.WriteAllLines(Path.Combine(dir, "selftest.txt"), Log);
+        Step("fine");
         return _fail;
     }
 }
