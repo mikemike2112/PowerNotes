@@ -189,4 +189,48 @@ public class CommentTests
         Assert.DoesNotContain(d.Body.Descendants<BookmarkStart>(), b => b.Name!.Value == "due");
         TableCommandTests.AssertValid(d);
     }
+
+    [Fact]
+    public void Edit_Reply_Delete_RoundTrip_AndUndo()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("uno due tre"); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 4); s.SetCaret(p, 7, true); s.InsertComment("primo", "Mario");
+        long id = s.Comments()[0].Id;
+        s.EditComment(id, "primo (modificato)");
+        Assert.Equal("primo (modificato)", s.Comments()[0].Text); Assert.Equal("Mario", s.Comments()[0].Author);
+        Assert.Throws<ArgumentException>(() => s.EditComment(id, "  "));
+        Assert.Throws<InvalidOperationException>(() => s.EditComment(999, "x"));
+        s.ReplyToComment(id, "risposta", "Luisa");
+        var rid = s.Comments().Single(c => c.ParentId != null).Id;
+        s.ReplyToComment(rid, "risposta alla risposta", "Mario");   // piatta sotto la radice
+        var cs = s.Comments();
+        Assert.Equal(3, cs.Count); Assert.Equal(2, cs.Count(c => c.ParentId == id)); Assert.All(cs.Where(c => c.ParentId != null), c => Assert.Equal("due", c.Anchor));
+        var ex = d.Pkg.MainDocumentPart!.WordprocessingCommentsExPart!.CommentsEx!.Elements<DocumentFormat.OpenXml.Office2013.Word.CommentEx>().ToList();
+        Assert.Equal(3, ex.Count); Assert.Equal(2, ex.Count(x => x.ParaIdParent?.Value != null));
+        Assert.Equal(3, d.Pkg.MainDocumentPart.WordprocessingCommentsPart!.Comments!.Descendants<Paragraph>().Select(x => x.ParagraphId!.Value).Distinct().Count());
+        TableCommandTests.AssertValid(d);
+        using (var d2 = Reopen(d)) { var c2 = new EditorSession(d2).Comments(); Assert.Equal(3, c2.Count); Assert.Equal(2, c2.Count(c => c.ParentId == id)); }
+        Assert.True(s.Undo()); Assert.Equal(2, s.Comments().Count);
+        Assert.True(s.Redo()); Assert.Equal(3, s.Comments().Count);
+        s.SetCaret(s.Paragraphs()[0], 5);
+        Assert.True(s.DeleteComment());                      // radice: porta via anche le risposte
+        Assert.Empty(s.Comments());
+        Assert.Empty(d.Pkg.MainDocumentPart.WordprocessingCommentsExPart!.CommentsEx!.Elements<DocumentFormat.OpenXml.Office2013.Word.CommentEx>());
+        Assert.Empty(d.Body.Descendants<CommentReference>()); Assert.Empty(d.Body.Descendants<CommentRangeStart>());
+        TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void CopyPaste_CommentWithReply_GivesIndependentCommentsWithNewParaIds()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("uno due"); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 0); s.SetCaret(p, 3, true); s.InsertComment("c", "A"); s.ReplyToComment(s.Comments()[0].Id, "r", "B");
+        s.SetCaret(p, 0); s.SetCaret(p, 7, true); var f = s.CopyFragment()!; s.SetCaret(p, 7); s.PasteFragment(f, true);
+        Assert.Equal(4, s.Comments().Count);
+        var pids = d.Pkg.MainDocumentPart!.WordprocessingCommentsPart!.Comments!.Descendants<Paragraph>().Select(x => x.ParagraphId?.Value).ToList();
+        Assert.Equal(pids.Count, pids.Distinct().Count());
+        TableCommandTests.AssertValid(d);
+    }
 }

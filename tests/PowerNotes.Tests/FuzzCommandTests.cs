@@ -23,7 +23,7 @@ public class FuzzCommandTests
             int len = ParaText.Length(p);
             s.SetCaret(p, rnd.Next(len + 1));
             if (rnd.Next(3) == 0) s.SetCaret(ps[rnd.Next(ps.Count)], rnd.Next(5), true);
-            int op = rnd.Next(40);
+            int op = rnd.Next(43);
             log.Add(op.ToString());
             try
             {
@@ -69,6 +69,9 @@ public class FuzzCommandTests
                     case 37: s.EnterHeaderFooter(rnd.Next(2) == 0); s.Type("hf"); s.ExitHeaderFooter(); break;
                     case 38: s.MoveVertical(1, rnd.Next(2) == 0); s.MoveHorizontal(-1, true, true); s.Backspace(); break;
                     case 39: s.InsertPageNumber(); break;
+                    case 40: if (s.CommentAtSelection() is { } cid) s.ReplyToComment(cid, "r", "B"); break;
+                    case 41: if (s.CommentAtSelection() is { } cid2) s.EditComment(cid2, "nuovo testo"); break;
+                    case 42: s.InsertComment("c"); break;
                 }
             }
             catch (InvalidOperationException e) when (!e.Message.Contains("Sequence")) { /* rifiuto dichiarato */ }

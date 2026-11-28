@@ -185,6 +185,13 @@ static class SelfTestFeatures
         Check(cs.Count == 1 && cs[0].Author == "Tester" && cs[0].Text == "Controlla qui" && cs[0].Anchor == "ab", $"Nuovo commento con autore ({cs.Count})");
         Check(s.Layout.Pages[0].Prims.OfType<RectPrim>().Any(r => r.Fill == "FFE9A8"), "il testo commentato è evidenziato sul foglio");
         s.SetCaret(s.Paragraphs()[0], 1); await Idle();
+        Drive(i => Set(i[0], "Modificato"));
+        ClickButton(w, "Modifica commento"); await Idle();
+        Check(s.Comments().Count == 1 && s.Comments()[0].Text == "Modificato" && s.Comments()[0].Author == "Tester", "Modifica commento cambia il testo e conserva l'autore");
+        Drive(i => { Set(i[0], "Risposta"); Set(i[1], "Luisa"); });
+        ClickButton(w, "Rispondi al commento"); await Idle();
+        Check(s.Comments().Count == 2 && s.Comments().Count(c => c.ParentId != null && c.Author == "Luisa") == 1, "Rispondi al commento crea una risposta collegata");
+        s.SetCaret(s.Paragraphs()[0], 1); await Idle();
         ClickButton(w, "Elimina commento"); await Idle();
         Check(s.Comments().Count == 0 && !s.Layout.Pages[0].Prims.OfType<RectPrim>().Any(r => r.Fill == "FFE9A8"), "Elimina commento (evidenziazione tolta)");
 

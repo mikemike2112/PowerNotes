@@ -368,6 +368,8 @@ public partial class MainWindow
         g = Group(rev, "Commenti");
         var cmb = new StackPanel();
         Small(cmb, "Nuovo commento", "generic", () => Comment_Click(), "Nuovo commento sulla selezione (o sul cursore)");
+        Small(cmb, "Modifica commento", "generic", () => EditComment_Click(), "Modifica il testo del commento sul cursore");
+        Small(cmb, "Rispondi al commento", "generic", () => ReplyComment_Click(), "Risponde al commento sul cursore");
         Small(cmb, "Elimina commento", "generic", () => Do(() => { if (!_s.DeleteComment()) ThemedDialog.Show(this, "Nessun commento sul cursore o nella selezione.", "Commenti"); }), "Elimina il commento sul cursore");
         Small(cmb, "Mostra commenti", "generic", () => ShowComments_Click(), "Elenca i commenti del documento");
         g.Children.Add(cmb);
@@ -649,10 +651,29 @@ public partial class MainWindow
         Do(() => _s.InsertComment(text, author));
     }
 
+    void EditComment_Click()
+    {
+        if (_s.CommentAtSelection() is not { } id) { ThemedDialog.Show(this, "Nessun commento sul cursore o nella selezione.", "Commenti"); return; }
+        var cur = _s.Comments().First(c => c.Id == id);
+        var d = new FormDialog(this, "Modifica commento", new FormField("Commento", cur.Text));
+        if (d.ShowDialog() != true) return;
+        Do(() => _s.EditComment(id, d.Values[0]));
+    }
+
+    void ReplyComment_Click()
+    {
+        if (_s.CommentAtSelection() is not { } id) { ThemedDialog.Show(this, "Nessun commento sul cursore o nella selezione.", "Commenti"); return; }
+        var d = new FormDialog(this, "Rispondi al commento", new FormField("Risposta", ""), new FormField("Autore", _settings.Author ?? "Autore"));
+        if (d.ShowDialog() != true) return;
+        string author = d.Values[1].Trim();
+        if (author.Length > 0 && author != _settings.Author) { _settings.Author = author; _settings.Save(); }
+        Do(() => _s.ReplyToComment(id, d.Values[0], author));
+    }
+
     void ShowComments_Click()
     {
         var cs = _s.Comments();
-        ThemedDialog.Show(this, cs.Count == 0 ? "Il documento non contiene commenti." : string.Join("\n\n", cs.Select(c => $"{c.Author} su «{(c.Anchor.Length > 40 ? c.Anchor[..40] + "…" : c.Anchor)}»:\n{c.Text}")), "Commenti");
+        ThemedDialog.Show(this, cs.Count == 0 ? "Il documento non contiene commenti." : string.Join("\n\n", cs.Select(c => (c.ParentId != null ? "    ↳ risposta di " : "") + $"{c.Author} su «{(c.Anchor.Length > 40 ? c.Anchor[..40] + "…" : c.Anchor)}»:\n{c.Text}")), "Commenti");
     }
 
     void PageColor_Click()

@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Office2013.Word;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using PowerNotes.Core.Model;
@@ -110,6 +111,8 @@ public sealed partial class EditorSession
             var src = Find(extra, "comment", r.Id?.Value);
             if (src == null || cps == null || r.Id?.Value is not { } old) { DropRef(r); continue; }
             var c = new Comment(src.ToString());
+            foreach (var cpar in c.Descendants<Paragraph>()) cpar.ParagraphId = null;   // paraId nuovi: quelli copiati duplicherebbero i commenti originali (le risposte diventano commenti autonomi)
+            LastPara(c).ParagraphId = NewParaId();
             long id = Math.Max(cps.Elements<Comment>().Select(x => long.TryParse(x.Id?.Value, out var n) ? n : 0).DefaultIfEmpty(-1).Max(),
                 Doc.Body.Descendants<CommentReference>().Select(x => long.TryParse(x.Id?.Value, out var n) ? n : 0).DefaultIfEmpty(-1).Max()) + 1;
             c.Id = id.ToString(); cps.Append(c); mapC[old] = c.Id.Value!; r.Id = c.Id.Value;
@@ -141,6 +144,11 @@ public sealed partial class EditorSession
         var cr = Doc.Body.Descendants<CommentReference>().Select(r => r.Id?.Value).ToHashSet();
         foreach (var c in (main.WordprocessingCommentsPart?.Comments?.Elements<Comment>() ?? Enumerable.Empty<Comment>()).Where(c => !cr.Contains(c.Id?.Value)).ToList()) c.Remove();
         foreach (var s in Doc.Body.Descendants<CommentRangeStart>().Where(s => !cr.Contains(s.Id?.Value)).ToList()) s.Remove();
+        if (CommentsExRoot(false) is { } cex)
+        {
+            var pids = (main.WordprocessingCommentsPart?.Comments?.Elements<Comment>() ?? Enumerable.Empty<Comment>()).Select(c => LastPara(c).ParagraphId?.Value).ToHashSet();
+            foreach (var x in cex.Elements<CommentEx>().Where(x => !pids.Contains(x.ParaId?.Value)).ToList()) x.Remove();
+        }
         foreach (var e in Doc.Body.Descendants<CommentRangeEnd>().Where(s => !cr.Contains(s.Id?.Value)).ToList()) e.Remove();
         // segnalibri rimasti con un solo estremo (l'altro era in un paragrafo eliminato)
         var bsIds = Doc.Body.Descendants<BookmarkStart>().Select(b => b.Id?.Value).ToHashSet(); var beIds = Doc.Body.Descendants<BookmarkEnd>().Select(b => b.Id?.Value).ToHashSet();

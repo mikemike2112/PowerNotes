@@ -105,6 +105,7 @@ public sealed class WordDoc : IDisposable
         if (m.StyleDefinitionsPart is { } sp) yield return ("styles", sp, () => sp.Styles, x => sp.Styles = new Styles(x));
         if (m.NumberingDefinitionsPart is { } np) yield return ("num", np, () => np.Numbering, x => np.Numbering = new Numbering(x));
         if (m.WordprocessingCommentsPart is { } cmp) yield return ("com", cmp, () => cmp.Comments, x => cmp.Comments = new Comments(x));
+        if (m.WordprocessingCommentsExPart is { } cxp) yield return ("comx", cxp, () => cxp.CommentsEx, x => cxp.CommentsEx = new DocumentFormat.OpenXml.Office2013.Word.CommentsEx(x));
         if (m.FootnotesPart is { } fnp) yield return ("fn", fnp, () => fnp.Footnotes, x => fnp.Footnotes = new Footnotes(x));
         if (m.EndnotesPart is { } enp) yield return ("en", enp, () => enp.Endnotes, x => enp.Endnotes = new Endnotes(x));
         foreach (var h in m.HeaderParts) { var hp = h; yield return ("h:" + m.GetIdOfPart(hp), hp, () => hp.Header, x => hp.Header = new Header(x)); }

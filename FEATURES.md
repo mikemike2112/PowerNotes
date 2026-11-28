@@ -112,7 +112,7 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 - [x] **P1** Segnalibro... — aggiungi (nome valido, stesso nome = sposta), vai a, elimina; sopravvive al salvataggio — test Core
 
 ### Commenti
-- [x] **P1** Commento — sulla selezione (comments.xml, intervallo e richiamo come Word), autore dalle impostazioni; solo testo, sfondo sul testo commentato, senza palloncini né risposte — test Core + validatore
+- [x] **P1** Commento — sulla selezione (comments.xml, intervallo e richiamo come Word), autore dalle impostazioni; solo testo, sfondo sul testo commentato, modifica del testo e risposte (commentsExtended, piatte sotto il commento radice), senza palloncini — test Core + validatore
 
 ### Intestazione e piè di pagina
 - [x] **P0** Intestazione — finestra dedicata
