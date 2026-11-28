@@ -93,6 +93,9 @@ public sealed class LayoutEngine
         var main = _doc.MainDocumentPart ?? throw new InvalidDataException("Documento senza parte principale.");
         var body = main.Document?.Body;
         _body = new Ctx { St = _st, Part = main, Notes = new(), ENotes = new() };
+        _pcache = PCaches.GetOrCreateValue(_doc);
+        lock (_pcache) _pgen = (_pcache.Count > 0 ? _pcache.Values.Max(v => v.Gen) : 0) + 1;
+        _psig = (main.StyleDefinitionsPart?.Styles?.OuterXml ?? "") + (main.NumberingDefinitionsPart?.Numbering?.OuterXml ?? "") + (main.DocumentSettingsPart?.Settings?.OuterXml ?? "");
         var sections = new List<(SectInfo sec, List<OpenXmlElement> blocks)>();
         var cur = new List<OpenXmlElement>();
         SectInfo? prev = null;
@@ -122,6 +125,7 @@ public sealed class LayoutEngine
                 built.Add(b is Paragraph p ? BuildPara(p, _left, _width, null, _body) : BuildTable((Table)b, _left, _width, _body));
             PlaceBlocks(built);
         }
+        lock (_pcache) foreach (var k in _pcache.Where(kv => kv.Value.Gen != _pgen).Select(kv => kv.Key).ToList()) _pcache.Remove(k);   // paragrafi spariti
         PlaceEndnotes();
         FlushNotes();
         if (_res.Pages.Count == 0) { _sec = ReadSect(null, null); NewPage(false, true, true); }
@@ -766,11 +770,30 @@ public sealed class LayoutEngine
 
     static string FixSymbolText(string t) => t;
 
+    // ---- cache dei paragrafi del corpo fra un layout e il successivo (digitare un carattere ricostruisce un solo paragrafo) ----
+    // ponytail: solo paragrafi semplici del corpo (non in tabella, senza numerazione, campi, note, oggetti ancorati, fine sezione) → estendere a celle e numerazioni con contatori
+    sealed class PCacheEntry { public string Xml = ""; public double X, W; public string Sig = ""; public ParaL Para = null!; public int Gen; }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WordprocessingDocument, Dictionary<Paragraph, PCacheEntry>> PCaches = new();
+    Dictionary<Paragraph, PCacheEntry>? _pcache; string _psig = ""; int _pgen; bool _unc;
+
     ParaL BuildPara(Paragraph p, double x, double width, string? tableStyle, Ctx c)
+    {
+        if (_pcache == null || c != _body || tableStyle != null) return BuildParaCore(p, x, width, tableStyle, c);
+        string xml = p.OuterXml;
+        PCacheEntry? e; lock (_pcache) _pcache.TryGetValue(p, out e);
+        if (e != null && e.X == x && e.W == width && e.Sig == _psig && e.Xml == xml) { e.Gen = _pgen; return e.Para; }
+        _unc = false;
+        var para = BuildParaCore(p, x, width, tableStyle, c);
+        lock (_pcache) { if (!_unc) _pcache[p] = new PCacheEntry { Xml = xml, X = x, W = width, Sig = _psig, Para = para, Gen = _pgen }; else _pcache.Remove(p); }
+        return para;
+    }
+
+    ParaL BuildParaCore(Paragraph p, double x, double width, string? tableStyle, Ctx c)
     {
         var F = c.St.ResolvePara(p, tableStyle, out var mark, out var baseRun);
         if (c.CondRun != null) { c.CondRun(mark); c.CondRun(baseRun); }
         var para = new ParaL { P = p, F = F, X = x, Width = width, Before = F.Before, After = F.After };
+        if (F.NumId is > 0 || p.ParagraphProperties?.SectionProperties != null) _unc = true;
         var atoms = new List<Atom>();
         double indL = F.IndLeft, indR = F.IndRight, first = F.FirstLine;
         // etichetta di elenco
@@ -819,6 +842,7 @@ public sealed class LayoutEngine
                 default:
                     {
                         var text = leaf.Text; var tf = f;
+                        if (leaf.Field != null) _unc = true;
                         if (leaf.Field != null)
                         {
                             var fn = leaf.Field.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToUpperInvariant();
@@ -837,6 +861,7 @@ public sealed class LayoutEngine
         }
         NotesBefore(null);
         para.Floats = ReadFloats(p, c);
+        if (para.Floats.Count > 0 || nrefs.Count > 0 || ord != null) _unc = true;
         // testo "sopra e sotto": lo spazio dell'oggetto ancorato al paragrafo viene riservato prima del testo
         foreach (var fl in para.Floats.Where(f => f.Wrap == "topBottom" && f.VFrom == "paragraph")) para.Before += fl.H + 2 * fl.Dist;
         BuildLines(para, atoms, mark, indL, indR, first, c);

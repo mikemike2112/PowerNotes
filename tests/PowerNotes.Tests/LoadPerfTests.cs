@@ -1,0 +1,87 @@
+using System.Diagnostics;
+using DocumentFormat.OpenXml.Wordprocessing;
+using PowerNotes.Core.Edit;
+using PowerNotes.Core.Model;
+using Xunit.Abstractions;
+
+namespace PowerNotes.Tests;
+
+/// <summary>Documento grande (circa 300 pagine con paragrafi, tabelle, elenchi): tempi di layout, digitazione a metà documento, salvataggio. Categoria Load.</summary>
+[Trait("Category", "Load")]
+public class LoadPerfTests(ITestOutputHelper log)
+{
+    const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+
+    static WordDoc Build(int paras)
+    {
+        var d = WordDoc.CreateNew();
+        var sb = new System.Text.StringBuilder($"<w:body {W}>");
+        for (int i = 0; i < paras; i++)
+        {
+            sb.Append($"<w:p><w:r><w:t>Paragrafo {i}: testo di prova abbastanza lungo da andare a capo e occupare qualche riga nella pagina, per misurare il tempo di impaginazione di un documento molto grande con molte parole diverse.</w:t></w:r></w:p>");
+            if (i % 25 == 10) sb.Append("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid>" + string.Concat(Enumerable.Range(0, 4).Select(r => $"<w:tr><w:tc><w:p><w:r><w:t>a{r}</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b{r}</w:t></w:r></w:p></w:tc></w:tr>")) + "</w:tbl><w:p/>");
+        }
+        sb.Append("</w:body>");
+        var body = new Body(sb.ToString());
+        var sect = d.Body.Elements<SectionProperties>().Last();
+        d.Body.RemoveAllChildren();
+        foreach (var c in body.ChildElements.ToList()) d.Body.AppendChild(c.CloneNode(true));
+        d.Body.AppendChild(sect);
+        d.Touched();
+        return d;
+    }
+
+    [Fact]
+    public void LargeDocument_Timings()
+    {
+        var sw = Stopwatch.StartNew();
+        using var d = Build(3000);
+        log.WriteLine($"costruzione: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        var lay = d.Layout();
+        log.WriteLine($"layout completo: {sw.ElapsedMilliseconds} ms, pagine {lay.Pages.Count}"); sw.Restart();
+        var s = new EditorSession(d);
+        var mid = s.Paragraphs()[1500];
+        s.SetCaret(mid, 20);
+        log.WriteLine($"SetCaret: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        s.Type("x");
+        log.WriteLine($"Type: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        _ = s.Layout;
+        log.WriteLine($"relayout dopo un carattere: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        for (int i = 0; i < 5; i++) { s.Type("y"); _ = s.Layout; }
+        log.WriteLine($"5 caratteri con layout: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        s.MoveVertical(1, false); s.MoveHorizontal(1, false);
+        log.WriteLine($"frecce: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        s.Stats(); log.WriteLine($"conteggio parole: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        s.ReplaceAll("Paragrafo", "Par", false); log.WriteLine($"Sostituisci tutto: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        var path = Path.Combine(Path.GetTempPath(), "pn-load-" + Guid.NewGuid().ToString("N") + ".docx");
+        try { d.Save(path); log.WriteLine($"salvataggio: {sw.ElapsedMilliseconds} ms"); sw.Restart(); using var r = WordDoc.Open(path); log.WriteLine($"apertura: {sw.ElapsedMilliseconds} ms"); sw.Restart(); _ = r.Layout(); log.WriteLine($"layout dopo apertura: {sw.ElapsedMilliseconds} ms"); }
+        finally { File.Delete(path); }
+        sw.Restart();
+        var pdf = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout()); log.WriteLine($"PDF: {sw.ElapsedMilliseconds} ms, {pdf.Length / 1024} KB");
+    }
+
+    static string Sig(PowerNotes.Core.Layout.LayoutResult l) => string.Join("\n", l.Pages.Select(p => p.Index + ":" + string.Join(";", p.Prims.OfType<PowerNotes.Core.Layout.TextPrim>().Select(t => $"{t.Text}@{t.X:0.0},{t.Baseline:0.0}"))));
+
+    [Fact]
+    public void ParagraphCache_GivesSameLayoutAsFreshLoad_AfterEdits()
+    {
+        using var d = Build(400);
+        var s = new EditorSession(d); var ps = s.Paragraphs();
+        s.SetCaret(ps[5], 0); s.ToggleList("decimal");
+        s.SetCaret(ps[7], 10); s.InsertFootnote("nota");
+        _ = d.Layout();                                                         // riempie la cache
+        s.SetCaret(ps[200], 20); s.Type("EDIT"); s.Enter(); s.Type("nuovo");
+        s.SetCaret(ps[100], 0); s.SetCaret(ps[102], 5, true); s.ToggleBold();
+        s.SetCaret(ps[300], 3); s.SetCaret(ps[300], 9, true); s.DeleteSelection();
+        s.SetPageSetup(new EditorSession.PageInfo(500, 700, false, 60, 60, 60, 60));   // larghezza diversa: la cache non deve servire righe vecchie
+        s.InsertPageNumber();
+        var cached = Sig(d.Layout());
+        var path = Path.Combine(Path.GetTempPath(), "pn-pc-" + Guid.NewGuid().ToString("N") + ".docx");
+        try { d.Save(path); using var fresh = WordDoc.Open(path); Assert.Equal(Sig(fresh.Layout()), cached); }
+        finally { File.Delete(path); }
+        s.Undo(); s.Undo();
+        var path2 = Path.Combine(Path.GetTempPath(), "pn-pc2-" + Guid.NewGuid().ToString("N") + ".docx");
+        try { var cached2 = Sig(d.Layout()); d.Save(path2); using var fresh2 = WordDoc.Open(path2); Assert.Equal(Sig(fresh2.Layout()), cached2); }
+        finally { File.Delete(path2); }
+    }
+}
