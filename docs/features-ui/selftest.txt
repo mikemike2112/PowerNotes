@@ -26,6 +26,9 @@ OK    il testo commentato è evidenziato sul foglio
 OK    Modifica commento cambia il testo e conserva l'autore
 OK    Rispondi al commento crea una risposta collegata
 OK    Elimina commento (evidenziazione tolta)
+OK    'Colore pagina' è un pulsante normale (non una casella)
+OK    'Bordi pagina' è un pulsante normale (non una casella)
+OK    'Filigrana' è un pulsante normale (non una casella)
 OK    Colore pagina applicato e disegnato
 OK    Bordi pagina: quattro lati disegnati
 OK    Bordi pagina doppi: otto linee
