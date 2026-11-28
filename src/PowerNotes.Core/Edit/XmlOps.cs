@@ -121,6 +121,15 @@ public static class XmlOps
         PlaceRun(p, off, r);
     }
 
+    /// <summary>Offset del paragrafo corrispondente alla posizione di un elemento non testuale (segnalibro, richiamo).</summary>
+    public static int OffsetBefore(Paragraph p, OpenXmlElement marker)
+    {
+        var all = p.Descendants().ToList();
+        int idx = all.IndexOf(marker), off = 0;
+        foreach (var l in ParaText.Leaves(p)) if (all.IndexOf(l.Run) < idx) off = l.End;
+        return off;
+    }
+
     /// <summary>Richiami di nota/commento non sono foglie: posizione = caratteri che li precedono.</summary>
     static List<(Run Run, int Pos)> RefRuns(Paragraph p)
     {
@@ -136,12 +145,21 @@ public static class XmlOps
     {
         if (b <= a) return;
         var refs = RefRuns(p);
+        // segnalibro non vuoto che resta senza testo: sparisce come in Word (un segnalibro vuoto preesistente non si tocca)
+        var deadBm = new List<OpenXmlElement>();
+        foreach (var bs in p.Descendants<BookmarkStart>().ToList())
+            if (p.Descendants<BookmarkEnd>().FirstOrDefault(x => x.Id?.Value == bs.Id?.Value) is { } be)
+            {
+                int bsOff = OffsetBefore(p, bs), beOff = OffsetBefore(p, be);
+                if (beOff > bsOff && bsOff >= a && beOff <= b) { deadBm.Add(bs); deadBm.Add(be); }
+            }
         int len = refs.Count == 0 ? 0 : ParaText.Length(p);
         EnsureBoundary(p, b); EnsureBoundary(p, a);
         var gone = ParaText.Leaves(p).Where(l => l.Start >= a && l.End <= b).ToList();
         var runs = new HashSet<Run>();
         foreach (var l in gone) { runs.Add(l.Run); l.El.Remove(); }
         foreach (var r in runs) if (!Content(r).Any()) r.Remove();
+        foreach (var x in deadBm) x.Remove();
         foreach (var (r, pos) in refs)
             if ((leftInc || a == 0 ? pos >= a : pos > a) && (rightInc || b == len ? pos <= b : pos < b)) r.Remove();
     }

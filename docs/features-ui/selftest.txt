@@ -22,9 +22,11 @@ OK    Accetta tutte ('abNEW')
 OK    Annulla ripristina le revisioni
 OK    Rifiuta tutte
 OK    Nuovo commento con autore (1)
-OK    Elimina commento
+OK    il testo commentato è evidenziato sul foglio
+OK    Elimina commento (evidenziazione tolta)
 OK    Colore pagina applicato e disegnato
 OK    Bordi pagina: quattro lati disegnati
+OK    Bordi pagina doppi: otto linee
 OK    screenshot colore e bordi di pagina salvato
-OK    colore e bordi sopravvivono al salvataggio
+OK    colore e bordi (doppi) sopravvivono al salvataggio
 PASSO IN CORSO: fine

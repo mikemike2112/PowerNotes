@@ -169,4 +169,24 @@ public class CommentTests
         s.SetCaret(s.Paragraphs()[1], 1); Assert.True(s.DeleteComment());
         Assert.DoesNotContain(d.Layout().Pages[0].Prims.OfType<PowerNotes.Core.Layout.RectPrim>(), r => r.Fill == "FFE9A8");
     }
+
+    [Fact]
+    public void Backspace_Delete_BookmarkVanishesOnlyWhenItsTextIsGone()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("abcdef"); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 2); s.SetCaret(p, 4, true); s.AddBookmark("bk");           // ab[cd]ef
+        s.SetCaret(p, 4); s.Backspace();                                           // resta "c"
+        Assert.Single(d.Body.Descendants<BookmarkStart>());
+        s.Backspace();                                                             // tolto anche "c": il segnalibro sparisce
+        Assert.Empty(d.Body.Descendants<BookmarkStart>()); Assert.Empty(d.Body.Descendants<BookmarkEnd>());
+        Assert.Equal("abef", ParaText.Text(s.Paragraphs()[0]));
+        s.SetCaret(p, 1); s.AddBookmark("vuoto");                                  // segnalibro vuoto: non lo tocca una cancellazione altrove
+        s.SetCaret(p, 3); s.Backspace();
+        Assert.Single(d.Body.Descendants<BookmarkStart>());
+        s.SetCaret(p, 1); s.SetCaret(p, 3, true); s.AddBookmark("due");            // a[be]f ... cancellazione in avanti
+        s.SetCaret(p, 1); s.DeleteForward(); s.DeleteForward();
+        Assert.DoesNotContain(d.Body.Descendants<BookmarkStart>(), b => b.Name!.Value == "due");
+        TableCommandTests.AssertValid(d);
+    }
 }

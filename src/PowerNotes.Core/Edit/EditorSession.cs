@@ -276,7 +276,7 @@ public sealed partial class EditorSession
                 XmlOps.DeleteRange(ps[i], a, b);
             }
         }
-        foreach (var x in dead) x.Remove();
+        foreach (var x in dead) if (x.Parent != null) x.Remove();
         PurgeOrphanNotes();
         Set(new Pos(s.P, s.Off));
     }
