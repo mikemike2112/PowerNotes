@@ -350,6 +350,9 @@ public partial class MainWindow
         g.Children.Add(Col(Row(new TextBlock { Text = "Rientro", FontSize = 12, Foreground = (Brush)FindResource("MutedBrush") }), Row(Lb("A sinistra:"), _indL), Row(Lb("A destra:"), _indR)));
         g.Children.Add(Col(Row(new TextBlock { Text = "Spaziatura", FontSize = 12, Foreground = (Brush)FindResource("MutedBrush") }), Row(Lb("Prima:"), _spB), Row(Lb("Dopo:"), _spA)));
 
+        g = Group(lay, "Sfondo pagina");
+        var sf = new StackPanel(); Small(sf, "Colore pagina", "generic", () => PageColor_Click(), "Colore di pagina (RRGGBB)"); Small(sf, "Bordi pagina", "generic", () => PageBorders_Click(), "Bordo a riquadro attorno alle pagine"); g.Children.Add(sf);
+
         // ====== Riferimenti
         var rif = NewTab("Riferimenti");
         g = Group(rif, "Note a piè di pagina");
@@ -648,6 +651,24 @@ public partial class MainWindow
     {
         var cs = _s.Comments();
         ThemedDialog.Show(this, cs.Count == 0 ? "Il documento non contiene commenti." : string.Join("\n\n", cs.Select(c => $"{c.Author} su «{(c.Anchor.Length > 40 ? c.Anchor[..40] + "…" : c.Anchor)}»:\n{c.Text}")), "Commenti");
+    }
+
+    void PageColor_Click()
+    {
+        var d = new FormDialog(this, "Colore pagina", new FormField("Colore (RRGGBB, vuoto = nessuno)", _s.PageColor() ?? ""));
+        if (d.ShowDialog() != true) return;
+        string c = d.Values[0].Trim().TrimStart('#');
+        Do(() => _s.SetPageColor(c.Length == 0 ? null : c));
+    }
+
+    void PageBorders_Click()
+    {
+        var d = new FormDialog(this, "Bordi pagina", new FormField("Colore (RRGGBB, vuoto = nessun bordo)", _s.PageBorderColor() ?? ""), new FormField("Spessore (pt)", "0,5"), new FormField("Distanza (pt, max 31)", "24"), new FormField("Misura da", "Bordo della pagina", "Bordo della pagina", "Testo"));
+        if (d.ShowDialog() != true) return;
+        string c = d.Values[0].Trim().TrimStart('#');
+        if (!double.TryParse(d.Values[1].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w) || !double.TryParse(d.Values[2].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sp))
+        { ThemedDialog.Show(this, "Spessore e distanza devono essere numeri.", "Bordi pagina"); return; }
+        Do(() => _s.SetPageBorders(c.Length == 0 ? null : c, w, sp, d.Values[3] == "Testo"));
     }
 
     void WordCount_Click()

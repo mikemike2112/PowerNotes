@@ -263,6 +263,7 @@ public sealed class LayoutEngine
         _pg = new Page { Index = _res.Pages.Count, Number = _res.Pages.Count + 1, Width = _sec.W, Height = _sec.H, MarL = _sec.Left + _sec.Gutter, MarR = _sec.Right, MarT = _sec.Top, MarB = _sec.Bottom };
         _res.Pages.Add(_pg);
         _pageSec.Add((_pg, _sec, _secPageIdx));
+        DrawPageDecor();
         double hdrH = StackHeight(BuildHF(HdrFor(_sec, _secPageIdx), _sec, 1, 1));
         double ftrH = StackHeight(BuildHF(FtrFor(_sec, _secPageIdx), _sec, 1, 1));
         _top = Math.Max(_sec.Top, hdrH > 0 ? _sec.Header + hdrH : 0);
@@ -270,6 +271,35 @@ public sealed class LayoutEngine
         _pageBottom = _bottom;
         _left = _sec.Left + _sec.Gutter; _width = _sec.ColW;
         _y = _top; _pageHasBody = false; _hardTop = hard;
+    }
+
+    /// <summary>Colore di pagina (w:background, se attivo displayBackgroundShape) e bordi di pagina (pgBorders) della sezione corrente.
+    /// ponytail: bordi sempre a tratto singolo (stili doppio/punteggiato/artistici → singolo); sfondo disegnato anche in PDF.</summary>
+    void DrawPageDecor()
+    {
+        var main = _doc.MainDocumentPart!;
+        var bg = main.Document?.GetFirstChild<DocumentBackground>()?.Color?.Value;
+        if (bg != null && System.Text.RegularExpressions.Regex.IsMatch(bg, "^[0-9A-Fa-f]{6}$") && main.DocumentSettingsPart?.Settings?.GetFirstChild<DisplayBackgroundShape>() != null)
+            _pg.Prims.Add(new RectPrim { X = 0, Y = 0, W = _pg.Width, H = _pg.Height, Fill = bg.ToUpperInvariant() });
+        if (_sec.Pr?.GetFirstChild<PageBorders>() is not { } pb) return;
+        var disp = pb.Display?.Value;
+        if ((disp == PageBorderDisplayValues.FirstPage && _secPageIdx != 0) || (disp == PageBorderDisplayValues.NotFirstPage && _secPageIdx == 0)) return;
+        bool fromText = pb.OffsetFrom?.Value == PageBorderOffsetValues.Text;
+        double Sp(BorderType b) => Math.Clamp(b.Space?.Value ?? 0, 0, 31);
+        (double w, string c)? Look(BorderType? b)
+        {
+            if (b == null || b.Val?.Value is null || b.Val.Value == BorderValues.Nil || b.Val.Value == BorderValues.None) return null;
+            string c = b.Color?.Value is { } cv && System.Text.RegularExpressions.Regex.IsMatch(cv, "^[0-9A-Fa-f]{6}$") ? cv.ToUpperInvariant() : "000000";
+            return (Math.Clamp((b.Size?.Value ?? 4u) / 8.0, 0.25, 12), c);
+        }
+        var t = pb.TopBorder; var l = pb.LeftBorder; var bt = pb.BottomBorder; var r = pb.RightBorder;
+        double top = fromText ? _pg.MarT - (t == null ? 0 : Sp(t)) : t == null ? 0 : Sp(t), bottom = fromText ? _pg.Height - _pg.MarB + (bt == null ? 0 : Sp(bt)) : _pg.Height - (bt == null ? 0 : Sp(bt));
+        double left = fromText ? _pg.MarL - (l == null ? 0 : Sp(l)) : l == null ? 0 : Sp(l), right = fromText ? _pg.Width - _pg.MarR + (r == null ? 0 : Sp(r)) : _pg.Width - (r == null ? 0 : Sp(r));
+        double ext = Math.Max(Look(t)?.w ?? 0, Math.Max(Look(bt)?.w ?? 0, Math.Max(Look(l)?.w ?? 0, Look(r)?.w ?? 0))) / 2;   // angoli chiusi
+        if (Look(t) is { } lt) _pg.Prims.Add(new LinePrim { X1 = left - ext, X2 = right + ext, Y1 = top, Y2 = top, Width = lt.w, Color = lt.c });
+        if (Look(bt) is { } lb) _pg.Prims.Add(new LinePrim { X1 = left - ext, X2 = right + ext, Y1 = bottom, Y2 = bottom, Width = lb.w, Color = lb.c });
+        if (Look(l) is { } ll) _pg.Prims.Add(new LinePrim { X1 = left, X2 = left, Y1 = top, Y2 = bottom, Width = ll.w, Color = ll.c });
+        if (Look(r) is { } lr) _pg.Prims.Add(new LinePrim { X1 = right, X2 = right, Y1 = top, Y2 = bottom, Width = lr.w, Color = lr.c });
     }
 
     void DrawHeaderFooter(Page pg, SectInfo s, int idx, int total)

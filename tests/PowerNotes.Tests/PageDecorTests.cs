@@ -1,0 +1,53 @@
+using DocumentFormat.OpenXml.Wordprocessing;
+using PowerNotes.Core.Edit;
+using PowerNotes.Core.Layout;
+using PowerNotes.Core.Model;
+
+namespace PowerNotes.Tests;
+
+public class PageDecorTests
+{
+    static WordDoc Reopen(WordDoc d)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "pn-pd-" + Guid.NewGuid().ToString("N") + ".docx");
+        d.Save(path);
+        try { return WordDoc.Open(path); } finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void PageColor_Drawn_RoundTrips_Undoes_RejectsBadHex()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("ciao");
+        Assert.Throws<ArgumentException>(() => s.SetPageColor("rosso"));
+        s.SetPageColor("ffee00");
+        Assert.Equal("FFEE00", s.PageColor());
+        var bg = d.Layout().Pages[0].Prims.OfType<RectPrim>().First();
+        Assert.Equal(("FFEE00", 0.0, 0.0), (bg.Fill, bg.X, bg.Y));
+        Assert.Equal(595.3, bg.W, 0.1);
+        TableCommandTests.AssertValid(d);
+        using (var d2 = Reopen(d)) Assert.Equal("FFEE00", new EditorSession(d2).PageColor());
+        s.Undo(); Assert.Null(s.PageColor());
+        Assert.Empty(d.Layout().Pages[0].Prims.OfType<RectPrim>());
+        s.SetPageColor("ffee00"); s.SetPageColor(null);
+        Assert.Null(s.PageColor()); TableCommandTests.AssertValid(d);
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void PageBorders_FourLines_RoundTrip_Remove(bool fromText)
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("ciao");
+        s.SetPageBorders("0000ff", 1.5, 20, fromText);
+        var lines = d.Layout().Pages[0].Prims.OfType<LinePrim>().Where(l => l.Color == "0000FF").ToList();
+        Assert.Equal(4, lines.Count); Assert.All(lines, l => Assert.Equal(1.5, l.Width));
+        double minX = lines.Min(l => Math.Min(l.X1, l.X2)), maxX = lines.Max(l => Math.Max(l.X1, l.X2));
+        if (fromText) Assert.True(minX > 20 && maxX < 575); else Assert.True(minX < 21 && maxX > 574);
+        TableCommandTests.AssertValid(d);
+        using (var d2 = Reopen(d)) Assert.Equal("0000FF", new EditorSession(d2).PageBorderColor());
+        s.SetPageBorders(null);
+        Assert.Empty(d.Layout().Pages[0].Prims.OfType<LinePrim>().Where(l => l.Color == "0000FF"));
+        Assert.Null(s.PageBorderColor()); TableCommandTests.AssertValid(d);
+    }
+}

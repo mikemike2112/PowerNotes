@@ -149,9 +149,9 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 - [ ] **P2** Set di stili
 
 ### Sfondo pagina
-- [ ] **P2** Bordi pagina...
+- [x] **P2** Bordi pagina... — riquadro a tratto singolo (colore, spessore, distanza, da pagina o da testo) su tutte le sezioni, disegnato a schermo e in PDF — test Core + validatore
 - [ ] **P2** Filigrana
-- [ ] **P2** Colore pagina
+- [x] **P2** Colore pagina — w:background + displayBackgroundShape, disegnato a schermo e in PDF — test Core + validatore
 
 ## Scheda Layout
 
