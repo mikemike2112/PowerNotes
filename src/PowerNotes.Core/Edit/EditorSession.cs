@@ -666,8 +666,11 @@ public sealed partial class EditorSession
     }
 
     // ---------- inserimenti ----------
+    void NotInHeaderFooter(string what) { if (EditingHF) throw new InvalidOperationException(what + " non si può inserire in intestazione o piè di pagina."); }
+
     public void InsertPageBreak()
     {
+        NotInHeaderFooter("L'interruzione di pagina");
         Begin();
         if (HasSelection) DeleteSelectionCore();
         XmlOps.InsertBreak(Caret.P, Caret.Off, BreakValues.Page);
@@ -942,6 +945,7 @@ public sealed partial class EditorSession
     /// <summary>Inserisce un'immagine già in memoria. widthPt: larghezza voluta (altrimenti 96 dpi, ridotta al testo).</summary>
     public void InsertImageData(byte[] bytes, string displayName, double? widthPt = null)
     {
+        NotInHeaderFooter("L'immagine");   // la relazione sarebbe nel corpo, non nella parte dell'intestazione
         var info = ImageInfo(bytes) ?? throw new InvalidOperationException("Formato immagine non supportato (PNG, JPEG, GIF, BMP).");
         if (info.w <= 0 || info.h <= 0 || info.w > 100000 || info.h > 100000) throw new InvalidOperationException("Dimensioni immagine non valide.");
         Begin();
@@ -1036,6 +1040,7 @@ public sealed partial class EditorSession
     /// <summary>Interruzione di sezione al caret: pagina successiva o continua.</summary>
     public void InsertSectionBreak(bool continuous)
     {
+        NotInHeaderFooter("L'interruzione di sezione");
         Begin();
         if (HasSelection) DeleteSelectionCore();
         var cur = SectionFor(Caret.P);
@@ -1141,9 +1146,10 @@ public sealed partial class EditorSession
     {
         if (what.Length == 0) return 0;
         with = XmlOps.Clean(with);
+        var cmp = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (!Paragraphs().Any(p => ParaText.Text(p).Contains(what, cmp))) return 0;   // nessuna occorrenza: niente voce di annullamento né documento "modificato"
         Begin();
         int count = 0;
-        var cmp = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         foreach (var p in Paragraphs().ToList())
         {
             var t = ParaText.Text(p);

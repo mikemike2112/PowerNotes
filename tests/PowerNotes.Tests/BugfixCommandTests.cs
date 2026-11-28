@@ -101,4 +101,27 @@ public class BugfixCommandTests
         Assert.Empty(PrintPlan.Pages(0, 1, 1, 1, true));
         Assert.Equal(999, PrintPlan.Pages(1, 1, 1, 100000, true).Count);
     }
+
+    [Fact]
+    public void ReplaceAll_NoMatch_DoesNotDirtyOrUndo()
+    {
+        var (d, s) = NewDoc();
+        s.Type("ciao");
+        d.Save(Path.Combine(Path.GetTempPath(), "pn-ra-" + Guid.NewGuid().ToString("N") + ".docx"));
+        Assert.False(d.Dirty);
+        Assert.Equal(0, s.ReplaceAll("zebra", "x", false));
+        Assert.False(d.Dirty);
+    }
+
+    [Fact]
+    public void HeaderFooter_RejectsImageAndBreaks()
+    {
+        var (d, s) = NewDoc();
+        s.Type("corpo");
+        s.EnterHeaderFooter(true);
+        Assert.Throws<InvalidOperationException>(() => s.InsertPageBreak());
+        Assert.Throws<InvalidOperationException>(() => s.InsertSectionBreak(false));
+        Assert.Throws<InvalidOperationException>(() => s.InsertImageData([0x89, (byte)'P', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0], "x"));
+        Assert.Empty(d.Pkg.MainDocumentPart!.ImageParts);
+    }
 }

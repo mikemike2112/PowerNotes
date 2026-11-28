@@ -32,7 +32,6 @@ public partial class MainWindow
     CheckBox? _rulerChk;
     bool _read;
     int _navVer = -1;
-    const string Soon = "Non ancora disponibile";
 
     // ---------------------------------------------------------------- costruzione
     void BuildUi()
@@ -66,7 +65,7 @@ public partial class MainWindow
 
     static Border Hover(UIElement child) => new() { Child = child };
 
-    Button Make(string? label, string? icon, double iconSize, bool large, Action act, string? tip, bool enabled)
+    Button Make(string? label, string? icon, double iconSize, bool large, Action act, string? tip)
     {
         var sp = new StackPanel { Orientation = large ? Orientation.Vertical : Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         if (icon != null) { var ic = Icons.Make(icon, iconSize); if (!large && label != null) ic.Margin = new Thickness(0, 0, 6, 0); if (large) ic.Margin = new Thickness(0, 2, 0, 3); sp.Children.Add(ic); }
@@ -78,14 +77,13 @@ public partial class MainWindow
         }
         var b = new Button { Content = sp, Padding = large ? new Thickness(6, 2, 6, 2) : new Thickness(5, 3, 5, 3), MinWidth = large ? 54 : 24, HorizontalContentAlignment = large ? HorizontalAlignment.Center : HorizontalAlignment.Left };
         System.Windows.Automation.AutomationProperties.SetName(b, label ?? tip ?? icon ?? "");
-        b.ToolTip = enabled ? (tip ?? label) : Soon;
-        b.IsEnabled = enabled;
-        if (enabled) { b.Click += (_, _) => act(); _cmds.Add((label ?? tip ?? "", act, b)); }
+        b.ToolTip = tip ?? label;
+        b.Click += (_, _) => act(); _cmds.Add((label ?? tip ?? "", act, b));
         return b;
     }
 
-    Button Large(Panel host, string label, string icon, Action act, string? tip = null, bool enabled = true) { var b = Make(label, icon, 30, true, act, tip, enabled); host.Children.Add(b); return b; }
-    Button Small(Panel host, string? label, string icon, Action act, string? tip = null, bool enabled = true) { var b = Make(label, icon, 16, false, act, tip ?? label, enabled); host.Children.Add(b); return b; }
+    Button Large(Panel host, string label, string icon, Action act, string? tip = null) { var b = Make(label, icon, 30, true, act, tip); host.Children.Add(b); return b; }
+    Button Small(Panel host, string? label, string icon, Action act, string? tip = null) { var b = Make(label, icon, 16, false, act, tip ?? label); host.Children.Add(b); return b; }
 
     ToggleButton Toggle(Panel host, string text, string tip, Action act, string? icon = null, FontWeight? w = null, FontStyle? st = null, TextDecorationCollection? deco = null)
     {
