@@ -321,7 +321,7 @@ public partial class MainWindow
         Large(g, "Immagini", "image", () => InsertImage_Click(this, new RoutedEventArgs()));
         var il = new StackPanel(); Small(il, "Forme", "generic", () => Shape_Click(), "Forme: rettangolo, ellisse, triangolo, freccia, stella…"); Small(il, "Icone", "generic", () => Icon_Click(), "Icone: inserisce un'icona come immagine"); g.Children.Add(il);
         g = Group(ins, "Collegamenti");
-        var lk = new StackPanel(); Small(lk, "Collegamento", "generic", () => Link_Click(), "Collegamento: indirizzo web, e-mail o segnalibro (Ctrl+clic per aprirlo)"); Small(lk, "Segnalibro", "generic", () => Bookmark_Click(), "Segnalibro: aggiungi, vai a, elimina"); g.Children.Add(lk);
+        var lk = new StackPanel(); Small(lk, "Collegamento", "generic", () => Link_Click(), "Collegamento: indirizzo web, e-mail o segnalibro (Ctrl+clic per aprirlo)"); Small(lk, "Segnalibro", "generic", () => Bookmark_Click(), "Segnalibro: aggiungi, vai a, elimina"); Small(lk, "Commento", "generic", () => Comment_Click(), "Commento sulla selezione"); g.Children.Add(lk);
         g = Group(ins, "Testo");
         var tx = new StackPanel(); Small(tx, "Data e ora", "generic", () => DateTime_Click(), "Data e ora: inserisce la data/ora corrente come testo"); Small(tx, "Simbolo", "generic", () => Symbol_Click(), "Simbolo: inserisce un carattere speciale"); g.Children.Add(tx);
         g = Group(ins, "Intestazione e piè di pagina");

@@ -266,7 +266,7 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 - [ ] **P2** Lingua
 
 ### Commenti
-- [x] **P1** Nuovo commento — vedi Inserisci > Commento (finestra con testo e autore)
+- [x] **P1** Nuovo commento — scheda Revisione e Inserisci (finestra con testo e autore)
 - [x] **P2** Elimina — commento sul cursore
 - [ ] **P2** Precedente
 - [ ] **P2** Successivo
