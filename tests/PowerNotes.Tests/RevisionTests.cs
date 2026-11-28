@@ -101,3 +101,45 @@ public class StatsTests
         Assert.Equal(4, s.Stats(false).Words);
     }
 }
+
+public class RevisionScopeTests
+{
+    const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    const string At = "w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"";
+    static (WordDoc d, EditorSession s) Make()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        var first = d.Body.Elements<Paragraph>().First();
+        first.InsertBeforeSelf(new Paragraph($"<w:p {W}><w:r><w:t>ab</w:t></w:r><w:ins w:id=\"1\" {At}><w:r><w:t>NEW</w:t></w:r></w:ins><w:r><w:t>cd</w:t></w:r><w:del w:id=\"2\" {At}><w:r><w:delText>OLD</w:delText></w:r></w:del><w:r><w:t>ef</w:t></w:r></w:p>"));
+        first.Remove(); d.Touched();
+        return (d, new EditorSession(d));
+    }
+
+    [Fact]
+    public void AtCaret_ResolvesOnlyThatRevision()
+    {
+        var (d, s) = Make(); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 4);   // dentro NEW
+        Assert.True(s.RejectRevisionsAtSelection());
+        Assert.Equal("abcdef", string.Concat(s.Paragraphs().Select(ParaText.Text)).Replace("OLD", ""));
+        Assert.Equal(1, s.RevisionCount());   // resta il cancellato
+        TableCommandTests.AssertValid(d);
+        Assert.True(s.Undo()); Assert.Equal(2, s.RevisionCount());
+        s.SetCaret(s.Paragraphs()[0], 0);
+        Assert.False(s.AcceptRevisionsAtSelection());   // nessuna revisione sul cursore
+    }
+
+    [Fact]
+    public void Selection_ResolvesAllInside_Navigation_Works()
+    {
+        var (d, s) = Make(); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 0);
+        Assert.True(s.GoToRevision(true)); Assert.Equal("NEW", s.SelectedText());
+        Assert.True(s.GoToRevision(true)); Assert.False(s.GoToRevision(true));
+        Assert.True(s.GoToRevision(false)); Assert.Equal("NEW", s.SelectedText());
+        s.SetCaret(p, 0); s.SetCaret(p, 5, true);
+        Assert.True(s.AcceptRevisionsAtSelection());
+        Assert.Equal(1, s.RevisionCount());
+        TableCommandTests.AssertValid(d);
+    }
+}

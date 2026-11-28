@@ -274,7 +274,7 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 
 ### Rilevamento modifiche
 - [ ] **P1** Rilevamento modifiche (registrazione delle proprie modifiche non implementata)
-- [x] **P1** Accetta/Rifiuta tutte le modifiche — scheda Revisione: testo inserito/cancellato, spostamenti, segni di paragrafo (fusione), righe di tabella, cambi di formato carattere/paragrafo; solo corpo, tutte insieme; annullabile — test Core + validatore
+- [x] **P1** Accetta/Rifiuta (cursore, selezione, tutte) e Precedente/Successiva — scheda Revisione: testo inserito/cancellato, spostamenti, segni di paragrafo (fusione), righe di tabella, cambi di formato carattere/paragrafo; solo corpo, tutte insieme; annullabile — test Core + validatore
 
 ### Confronta
 - [ ] **P2** Confronta

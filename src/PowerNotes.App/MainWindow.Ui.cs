@@ -361,6 +361,12 @@ public partial class MainWindow
         g = Group(rev, "Strumenti di correzione");
         Large(g, "Conteggio parole", "generic", () => WordCount_Click(), "Conteggio parole: parole, caratteri, paragrafi, pagine (della selezione se presente)");
         g = Group(rev, "Rilevamento modifiche");
+        var rv1 = new StackPanel();
+        Small(rv1, "Accetta", "generic", () => Do(() => { if (!_s.AcceptRevisionsAtSelection()) ThemedDialog.Show(this, "Nessuna modifica rilevata sul cursore o nella selezione.", "Revisione"); }), "Accetta la modifica sul cursore o quelle nella selezione");
+        Small(rv1, "Rifiuta", "generic", () => Do(() => { if (!_s.RejectRevisionsAtSelection()) ThemedDialog.Show(this, "Nessuna modifica rilevata sul cursore o nella selezione.", "Revisione"); }), "Rifiuta la modifica sul cursore o quelle nella selezione");
+        Small(rv1, "Precedente", "generic", () => Do(() => { if (!_s.GoToRevision(false)) ThemedDialog.Show(this, "Nessuna modifica precedente.", "Revisione"); }), "Modifica precedente");
+        Small(rv1, "Successiva", "generic", () => Do(() => { if (!_s.GoToRevision(true)) ThemedDialog.Show(this, "Nessuna modifica successiva.", "Revisione"); }), "Modifica successiva");
+        g.Children.Add(rv1);
         var rv = new StackPanel();
         Small(rv, "Accetta tutte le modifiche", "generic", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.AcceptAllRevisions(); }), "Accetta tutte le modifiche rilevate (testo inserito/cancellato, formato)");
         Small(rv, "Rifiuta tutte le modifiche", "generic", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.RejectAllRevisions(); }), "Rifiuta tutte le modifiche rilevate");

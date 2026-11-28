@@ -16,6 +16,8 @@ public sealed partial class EditorSession
     public int RevisionCount() => Doc.Body.Descendants().Count(IsRev);
 
     public void AcceptAllRevisions() => ResolveRevisions(true);
+    public bool AcceptRevisionsAtSelection() => ResolveRevisions(true, ScopeAtSelection());
+    public bool RejectRevisionsAtSelection() => ResolveRevisions(false, ScopeAtSelection());
     public void RejectAllRevisions() => ResolveRevisions(false);
 
     static void Unwrap(OpenXmlElement e)
@@ -24,13 +26,14 @@ public sealed partial class EditorSession
         e.Remove();
     }
 
-    void ResolveRevisions(bool accept)
+    bool ResolveRevisions(bool accept, HashSet<OpenXmlElement>? scope = null)
     {
-        if (RevisionCount() == 0) return;
+        if (scope is { Count: 0 } || RevisionCount() == 0) return false;
+        bool In(OpenXmlElement e) => scope == null || scope.Contains(e);
         Begin();
         var body = Doc.Body;
         // 1. contenitori di run: inserito/spostato-a si tengono se accetto, cancellato/spostato-da si tengono se rifiuto
-        foreach (var e in body.Descendants().Where(x => x is InsertedRun or DeletedRun or MoveFromRun or MoveToRun).ToList())
+        foreach (var e in body.Descendants().Where(x => x is InsertedRun or DeletedRun or MoveFromRun or MoveToRun && In(x)).ToList())
         {
             bool keep = e is InsertedRun or MoveToRun ? accept : !accept;
             if (!keep) { e.Remove(); continue; }
@@ -46,17 +49,18 @@ public sealed partial class EditorSession
         {
             var trp = tr.TableRowProperties;
             if (trp == null) continue;
-            bool ins = trp.GetFirstChild<Inserted>() != null, del = trp.GetFirstChild<Deleted>() != null;
+            bool ins = trp.GetFirstChild<Inserted>() is { } ri && In(ri), del = trp.GetFirstChild<Deleted>() is { } rd && In(rd);
             if ((ins && !accept) || (del && accept)) { tr.Remove(); continue; }
-            trp.GetFirstChild<Inserted>()?.Remove(); trp.GetFirstChild<Deleted>()?.Remove();
+            if (ins) trp.GetFirstChild<Inserted>()!.Remove(); if (del) trp.GetFirstChild<Deleted>()!.Remove();
         }
         // 3. segni di paragrafo: se il segno sparisce (cancellato accettato / inserito rifiutato) il paragrafo si fonde col successivo
         foreach (var p in body.Descendants<Paragraph>().ToList())
         {
             var mark = p.ParagraphProperties?.ParagraphMarkRunProperties;
             if (mark == null) continue;
-            bool ins = mark.GetFirstChild<Inserted>() != null || mark.GetFirstChild<MoveTo>() != null, del = mark.GetFirstChild<Deleted>() != null || mark.GetFirstChild<MoveFrom>() != null;
-            mark.GetFirstChild<Inserted>()?.Remove(); mark.GetFirstChild<MoveTo>()?.Remove(); mark.GetFirstChild<Deleted>()?.Remove(); mark.GetFirstChild<MoveFrom>()?.Remove();
+            var mi = (mark.GetFirstChild<Inserted>() as OpenXmlElement ?? mark.GetFirstChild<MoveTo>()); var md = (mark.GetFirstChild<Deleted>() as OpenXmlElement ?? mark.GetFirstChild<MoveFrom>());
+            bool ins = mi != null && In(mi), del = md != null && In(md);
+            if (ins) mi!.Remove(); if (del) md!.Remove();
             if (!((del && accept) || (ins && !accept))) continue;
             if (p.ParagraphProperties?.SectionProperties != null || p.NextSibling() is not Paragraph next) continue;   // fine sezione / seguito da tabella: segno conservato
             var content = p.ChildElements.Where(c => c is not ParagraphProperties).ToList();
@@ -65,7 +69,7 @@ public sealed partial class EditorSession
             p.Remove();
         }
         // 4. modifiche di formato: accetto = tengo il nuovo; rifiuto = ripristino il vecchio
-        foreach (var ch in body.Descendants().Where(x => x is RunPropertiesChange or ParagraphPropertiesChange or ParagraphMarkRunPropertiesChange).ToList())
+        foreach (var ch in body.Descendants().Where(x => x is RunPropertiesChange or ParagraphPropertiesChange or ParagraphMarkRunPropertiesChange && In(x)).ToList())
         {
             var host = ch.Parent;
             if (!accept && host != null)
@@ -81,10 +85,11 @@ public sealed partial class EditorSession
             ch.Remove();
         }
         // 5. resto: marcatori residui (altre *Change, intervalli di spostamento)
-        foreach (var e in body.Descendants().Where(IsRev).ToList()) e.Remove();
+        if (scope == null) foreach (var e in body.Descendants().Where(IsRev).ToList()) e.Remove();
         var ps = Paragraphs();
         if (!ps.Contains(Caret.P)) Set(new Pos(ps[0], 0)); else Set(new Pos(Caret.P, Math.Min(Caret.Off, ParaText.Length(Caret.P))));
         Changed();
+        return true;
     }
 }
 
@@ -104,5 +109,63 @@ public sealed partial class EditorSession
             c += vis.Length; cn += vis.Count(ch => !char.IsWhiteSpace(ch));
         }
         return new TextStats(w, c, cn, paras.Length);
+    }
+}
+
+public sealed partial class EditorSession
+{
+    static bool IsRevMarker(OpenXmlElement e) => IsRev(e) && e is not (MoveFromRangeStart or MoveFromRangeEnd or MoveToRangeStart or MoveToRangeEnd);
+
+    /// <summary>Posizione (paragrafo, intervallo di offset) di una revisione; null se non collocabile.</summary>
+    (Paragraph P, int S, int E)? RevSpan(OpenXmlElement e)
+    {
+        var tr = e.Parent is TableRowProperties ? e.Ancestors<TableRow>().FirstOrDefault() : null;
+        var p = tr != null ? tr.Descendants<Paragraph>().FirstOrDefault() : e.Ancestors<Paragraph>().FirstOrDefault();
+        if (p == null) return null;
+        if (tr != null) return (p, 0, 0);
+        int len = ParaText.Length(p);
+        if (e.Ancestors<ParagraphProperties>().Any() || e is ParagraphPropertiesChange) return (p, len, len);   // segno di paragrafo
+        var all = p.Descendants().ToList(); int ei = all.IndexOf(e);
+        var leaves = ParaText.Leaves(p);
+        var host = e is RunPropertiesChange ? e.Ancestors<Run>().FirstOrDefault() : null;
+        var inside = leaves.Where(l => host != null ? l.Run == host : l.El.Ancestors().Contains(e)).ToList();
+        int s = inside.Count > 0 ? inside.Min(l => l.Start) : leaves.Where(l => all.IndexOf(l.El) < ei).Sum(l => l.Length);
+        return (p, s, inside.Count > 0 ? inside.Max(l => l.End) : s);
+    }
+
+    /// <summary>Revisioni sul cursore (la prima) o nella selezione.</summary>
+    HashSet<OpenXmlElement> ScopeAtSelection()
+    {
+        var ps = Paragraphs();
+        var (a, b) = Range;
+        var ka = (ps.IndexOf(a.P), a.Off); var kb = (ps.IndexOf(b.P), b.Off);
+        var res = new HashSet<OpenXmlElement>();
+        foreach (var e in Doc.Body.Descendants().Where(IsRevMarker))
+        {
+            if (RevSpan(e) is not { } sp) continue;
+            int pi = ps.IndexOf(sp.P); if (pi < 0) continue;
+            var s = (pi, sp.S); var en = (pi, sp.E);
+            bool hit = !HasSelection ? s.CompareTo(ka) <= 0 && en.CompareTo(ka) >= 0
+                : sp.S == sp.E ? s.CompareTo(ka) >= 0 && s.CompareTo(kb) <= 0 : s.CompareTo(kb) < 0 && en.CompareTo(ka) > 0;
+            if (!hit) continue;
+            res.Add(e);
+            if (!HasSelection) break;   // sul cursore: una sola revisione
+        }
+        return res;
+    }
+
+    /// <summary>Seleziona la revisione successiva/precedente al cursore; false se non ce ne sono.</summary>
+    public bool GoToRevision(bool next)
+    {
+        var ps = Paragraphs();
+        var cur = (ps.IndexOf(Range.Start.P), Range.Start.Off); var curE = (ps.IndexOf(Range.End.P), Range.End.Off);
+        var cand = new List<(Paragraph P, int S, int E, (int, int) Key)>();
+        foreach (var e in Doc.Body.Descendants().Where(IsRevMarker))
+            if (RevSpan(e) is { } sp && ps.IndexOf(sp.P) is var pi and >= 0) cand.Add((sp.P, sp.S, sp.E, (pi, sp.S)));
+        var pick = next ? cand.Where(c => c.Key.CompareTo(curE) > 0).OrderBy(c => c.Key).Cast<(Paragraph P, int S, int E, (int, int) Key)?>().FirstOrDefault()
+                         : cand.Where(c => c.Key.CompareTo(cur) < 0).OrderByDescending(c => c.Key).Cast<(Paragraph P, int S, int E, (int, int) Key)?>().FirstOrDefault();
+        if (pick is not { } t) return false;
+        SetCaret(t.P, t.S); SetCaret(t.P, t.E, true);
+        return true;
     }
 }
