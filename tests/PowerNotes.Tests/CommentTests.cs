@@ -54,7 +54,7 @@ public class CommentTests
     }
 
     [Fact]
-    public void CopyPaste_DoesNotDuplicateCommentOrBookmarkIds()
+    public void CopyPaste_NewIdsForCommentAndBookmark()
     {
         var (d, s) = TableCommandTests.NewDoc();
         s.Type("uno due tre");
@@ -63,7 +63,96 @@ public class CommentTests
         s.SetCaret(p, 0); s.SetCaret(p, 11, true);
         var f = s.CopyFragment()!; s.SetCaret(p, 11); s.PasteFragment(f, true);
         Assert.Equal("uno due treuno due tre", ParaText.Text(s.Paragraphs()[0]));
-        Assert.Single(d.Body.Descendants<CommentRangeStart>()); Assert.Single(d.Body.Descendants<BookmarkStart>());
+        Assert.Equal(2, d.Body.Descendants<CommentRangeStart>().Count()); Assert.Equal(2, d.Body.Descendants<BookmarkStart>().Select(b => b.Name!.Value).Distinct().Count());
+        TableCommandTests.AssertValid(d);
+    }
+
+    static (WordDoc d, EditorSession s) WithNotes()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("uno due tre quattro");
+        var p = s.Paragraphs()[0];
+        s.SetCaret(p, 3); s.InsertFootnote("nota uno");
+        s.SetCaret(p, 8); s.InsertEndnote("fine uno");
+        s.SetCaret(p, 12); s.SetCaret(p, 16, true); s.AddBookmark("bk"); s.InsertComment("commento uno", "Mario");
+        return (d, s);
+    }
+    static string Plain(EditorSession s) => ParaText.Text(s.Paragraphs()[0]);
+
+    [Fact]
+    public void CopyPaste_DuplicatesNotesCommentsAndBookmarksWithNewIds()
+    {
+        var (d, s) = WithNotes();
+        var p = s.Paragraphs()[0];
+        s.SetCaret(p, 0); s.SetCaret(p, ParaText.Length(p), true);
+        var f = s.CopyFragment()!;
+        s.SetCaret(p, ParaText.Length(p)); s.PasteFragment(f, true);
+        Assert.Equal(2, d.Body.Descendants<FootnoteReference>().Count());
+        Assert.Equal(2, d.Body.Descendants<FootnoteReference>().Select(r => r.Id!.Value).Distinct().Count());
+        Assert.Equal(2, d.Body.Descendants<EndnoteReference>().Count());
+        Assert.Equal(2, s.Comments().Count); Assert.All(s.Comments(), c => Assert.Equal("commento uno", c.Text));
+        Assert.Equal(2, d.Body.Descendants<BookmarkStart>().Select(b => b.Name!.Value).Distinct().Count());
+        var fns = d.Pkg.MainDocumentPart!.FootnotesPart!.Footnotes!.Elements<Footnote>().Where(x => x.Type == null).ToList();
+        Assert.Equal(2, fns.Count); Assert.All(fns, x => Assert.Contains("nota uno", x.InnerText));
+        TableCommandTests.AssertValid(d);
+        Assert.True(s.Undo());
+        Assert.Single(d.Body.Descendants<FootnoteReference>()); Assert.Single(s.Comments());
+        TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void CutPaste_MovesNotesAndComments_NothingLost_NoOrphans()
+    {
+        var (d, s) = WithNotes();
+        var p = s.Paragraphs()[0];
+        s.SetCaret(p, 0); s.SetCaret(p, ParaText.Length(p), true);
+        var f = s.CopyFragment()!; s.DeleteSelection();
+        var fns0 = d.Pkg.MainDocumentPart!.FootnotesPart!.Footnotes!.Elements<Footnote>().Where(x => x.Type == null).ToList();
+        Assert.Empty(fns0); Assert.Empty(s.Comments());
+        s.PasteFragment(f, true);
+        Assert.Equal("uno due tre quattro", Plain(s));
+        Assert.Single(d.Body.Descendants<FootnoteReference>()); Assert.Single(d.Body.Descendants<EndnoteReference>());
+        var c = Assert.Single(s.Comments()); Assert.Equal(("Mario", "commento uno"), (c.Author, c.Text));
+        Assert.Single(d.Body.Descendants<BookmarkStart>());
+        Assert.Single(d.Pkg.MainDocumentPart!.FootnotesPart!.Footnotes!.Elements<Footnote>().Where(x => x.Type == null));
+        TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void Paste_IntoOtherDocument_CreatesNoteParts_AndKeepsBookmarkNameConflictFree()
+    {
+        var (d, s) = WithNotes();
+        var p = s.Paragraphs()[0];
+        s.SetCaret(p, 0); s.SetCaret(p, ParaText.Length(p), true);
+        var f = s.CopyFragment()!;
+        var (d2, s2) = TableCommandTests.NewDoc();
+        s2.Type("x"); var p2 = s2.Paragraphs()[0]; s2.SetCaret(p2, 0); s2.SetCaret(p2, 1, true); s2.AddBookmark("bk");
+        s2.SetCaret(p2, 1); s2.PasteFragment(f, false);
+        Assert.Equal("xuno due tre quattro", ParaText.Text(s2.Paragraphs()[0]));
+        Assert.Equal(new[] { "bk", "bk_2" }, d2.Body.Descendants<BookmarkStart>().Select(b => b.Name!.Value!).OrderBy(x => x).ToArray());
+        Assert.Single(d2.Body.Descendants<FootnoteReference>()); Assert.Single(s2.Comments());
+        TableCommandTests.AssertValid(d2);
+        using var d3 = d2; // riapertura
+        var path = Path.Combine(Path.GetTempPath(), "pn-pst-" + Guid.NewGuid().ToString("N") + ".docx");
+        try { d2.Save(path); using var r = WordDoc.Open(path); Assert.Single(new EditorSession(r).Comments()); } finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Backspace_BeforeNoteKeepsNote_PartialCopyTakesOnlySelectedNotes()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("uno due tre");
+        var p = s.Paragraphs()[0];
+        s.SetCaret(p, 3); s.InsertFootnote("a");      // uno¹ due tre
+        s.SetCaret(p, 11); s.InsertFootnote("b");     // ... tre²
+        s.SetCaret(p, 3); s.Backspace();
+        Assert.Equal(2, d.Body.Descendants<FootnoteReference>().Count());
+        s.SetCaret(p, 0); s.SetCaret(p, 1, true);     // "u": nessun richiamo
+        Assert.DoesNotContain("footnoteReference", s.CopyFragment()!);
+        s.SetCaret(p, 3); s.SetCaret(p, 9, true);     // senza i richiami (uno a 2, l'altro a 10)
+        Assert.DoesNotContain("<w:footnote ", s.CopyFragment()!.Replace("<w:footnoteReference", ""));
+        s.SetCaret(p, 1); s.SetCaret(p, 10, true);    // include entrambi
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(s.CopyFragment()!, "<w:footnote ").Count);
         TableCommandTests.AssertValid(d);
     }
 }

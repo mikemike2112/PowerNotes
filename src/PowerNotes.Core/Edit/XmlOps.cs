@@ -121,14 +121,29 @@ public static class XmlOps
         PlaceRun(p, off, r);
     }
 
-    public static void DeleteRange(Paragraph p, int a, int b)
+    /// <summary>Richiami di nota/commento non sono foglie: posizione = caratteri che li precedono.</summary>
+    static List<(Run Run, int Pos)> RefRuns(Paragraph p)
+    {
+        var runs = p.Descendants<Run>().Where(r => r.Ancestors<Paragraph>().First() == p).ToList();
+        var refs = runs.Where(r => r.Elements().Any(e => e is FootnoteReference or EndnoteReference or CommentReference)).ToList();
+        if (refs.Count == 0) return [];
+        var leaves = ParaText.Leaves(p);
+        return refs.Select(r => { int i = runs.IndexOf(r); return (r, leaves.Where(l => runs.IndexOf(l.Run) < i).Sum(l => l.Length)); }).ToList();
+    }
+
+    /// <summary>Toglie i caratteri [a,b). I richiami di nota/commento strettamente dentro l'intervallo (o ai bordi se leftInc/rightInc, o agli estremi del paragrafo) vanno via con il testo; quelli sul bordo restano (Backspace sull'ultima lettera non cancella la nota).</summary>
+    public static void DeleteRange(Paragraph p, int a, int b, bool leftInc = false, bool rightInc = false)
     {
         if (b <= a) return;
+        var refs = RefRuns(p);
+        int len = refs.Count == 0 ? 0 : ParaText.Length(p);
         EnsureBoundary(p, b); EnsureBoundary(p, a);
         var gone = ParaText.Leaves(p).Where(l => l.Start >= a && l.End <= b).ToList();
         var runs = new HashSet<Run>();
         foreach (var l in gone) { runs.Add(l.Run); l.El.Remove(); }
         foreach (var r in runs) if (!Content(r).Any()) r.Remove();
+        foreach (var (r, pos) in refs)
+            if ((leftInc || a == 0 ? pos >= a : pos > a) && (rightInc || b == len ? pos <= b : pos < b)) r.Remove();
     }
 
     /// <summary>Divide il paragrafo all'offset; restituisce il secondo (che eredita pPr, compresa sectPr).</summary>

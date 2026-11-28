@@ -253,6 +253,11 @@ public sealed partial class EditorSession
     void DeleteSelectionCore()
     {
         var (s, e) = Range;
+        // segnalibri interamente dentro la selezione: spariscono con il testo (come in Word)
+        var dead = new List<OpenXmlElement>(); var pset = Doc.Body.Descendants<BookmarkStart>().Any() ? Paragraphs().ToHashSet() : null;
+        foreach (var bs in Doc.Body.Descendants<BookmarkStart>().ToList())
+            if (Doc.Body.Descendants<BookmarkEnd>().FirstOrDefault(x => x.Id?.Value == bs.Id?.Value) is { } be && bs.Ancestors<Paragraph>().FirstOrDefault() is { } bp && be.Ancestors<Paragraph>().FirstOrDefault() is { } ep
+                && pset!.Contains(bp) && pset.Contains(ep) && Cmp(new Pos(bp, OffsetBefore(bp, bs)), s) >= 0 && Cmp(new Pos(ep, OffsetBefore(ep, be)), e) <= 0) { dead.Add(bs); dead.Add(be); }
         if (s.P == e.P) XmlOps.DeleteRange(s.P, s.Off, e.Off);
         else if (s.P.Parent == e.P.Parent)
         {
@@ -270,6 +275,8 @@ public sealed partial class EditorSession
                 XmlOps.DeleteRange(ps[i], a, b);
             }
         }
+        foreach (var x in dead) x.Remove();
+        PurgeOrphanNotes();
         Set(new Pos(s.P, s.Off));
     }
 
@@ -354,30 +361,26 @@ public sealed partial class EditorSession
             c.ParagraphProperties?.SectionProperties?.Remove();
             int len = ParaText.Length(c);
             int a = i == i1 ? s.Off : 0, b = i == i2 ? e.Off : len;
-            XmlOps.DeleteRange(c, b, len); XmlOps.DeleteRange(c, 0, a);
+            XmlOps.DeleteRange(c, b, len, false, true); XmlOps.DeleteRange(c, 0, a, true, true);
             body.Append(c);
         }
-        return body.OuterXml;
+        return Envelope(body);
     }
 
     /// <summary>Incolla un frammento prodotto da CopyFragment. sameDocument=false: le immagini (relazioni di un altro documento) vengono omesse.</summary>
     public void PasteFragment(string xml, bool sameDocument)
     {
-        Body frag;
-        try { frag = new Body(xml); }
+        Body frag; System.Xml.Linq.XElement root;
+        try { root = System.Xml.Linq.XDocument.Parse(xml).Root!; frag = new Body(root.Name.LocalName == "body" ? root.ToString() : root.Elements().First(x => x.Name.LocalName == "body").ToString()); }
         catch (Exception ex) when (ex is System.Xml.XmlException or ArgumentException or InvalidOperationException or FormatException) { throw new InvalidOperationException("Appunti non validi.", ex); }
         var paras = frag.Elements<Paragraph>().Select(p => (Paragraph)p.CloneNode(true)).ToList();
         if (paras.Count == 0) return;
-        // ponytail: segnalibri, intervalli di commento e richiami di nota/commento non si copiano (id duplicati = file corrotto) → duplicarli con nuovi id
-        foreach (var p in paras)
-        {
-            foreach (var m in p.Descendants().Where(x => x is CommentRangeStart or CommentRangeEnd or BookmarkStart or BookmarkEnd).ToList()) m.Remove();
-            foreach (var m in p.Descendants().Where(x => x is CommentReference or FootnoteReference or EndnoteReference).ToList())
-                if (m.Parent is Run r && r.ChildElements.All(c => c is RunProperties || c == m)) r.Remove(); else m.Remove();
-        }
         if (!sameDocument) foreach (var p in paras) foreach (var d in p.Descendants<Drawing>().ToList()) { var r = d.Ancestors<Run>().FirstOrDefault(); (r ?? (OpenXmlElement)d).Remove(); }
+        List<System.Xml.Linq.XElement> extra = root.Name.LocalName == "body" ? [] : root.Elements().Where(x => x.Name.LocalName != "body").ToList();
+        EnsureNoteParts(paras);   // prima di Begin: l'istantanea di annullamento contiene già le parti
         Begin();
         if (HasSelection) DeleteSelectionCore();
+        RemapFragment(paras, extra);
         var cur = Caret.P; int off = Caret.Off;
         var tail = XmlOps.Split(cur, off);
         IEnumerable<OpenXmlElement> Content(Paragraph p) => p.ChildElements.Where(c => c is not ParagraphProperties).ToList();
@@ -694,18 +697,7 @@ public sealed partial class EditorSession
         text = XmlOps.Clean(text ?? "");   // caratteri di controllo non ammessi in XML: il file non si salverebbe più
         Begin();
         var main = Doc.Pkg.MainDocumentPart!;
-        const string Wns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
-        var fp = main.FootnotesPart ?? main.AddNewPart<FootnotesPart>();
-        fp.Footnotes ??= new Footnotes(
-            new Footnote($"<w:footnote {Wns} w:type=\"separator\" w:id=\"-1\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:separator/></w:r></w:p></w:footnote>"),
-            new Footnote($"<w:footnote {Wns} w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"));
-        // settings: riferimento ai separatori (come fa Word); inserito prima degli elementi che nello schema lo seguono
-        if (main.DocumentSettingsPart?.Settings is { } st && st.GetFirstChild<FootnoteDocumentWideProperties>() == null)
-        {
-            var after = st.ChildElements.FirstOrDefault(e => e.LocalName is "endnotePr" or "compat" or "docVars" or "rsids" or "mathPr" or "attachedSchema" or "themeFontLang" or "clrSchemeMapping" or "doNotIncludeSubdocsInStats" or "doNotAutoCompressPictures" or "forceUpgrade" or "captions" or "readModeInkLockDown" or "smartTagType" or "schemaLibrary" or "shapeDefaults" or "doNotEmbedSmartTags" or "decimalSymbol" or "listSeparator");
-            var fpr = new FootnoteDocumentWideProperties(new FootnoteSpecialReference { Id = -1 }, new FootnoteSpecialReference { Id = 0 });
-            if (after != null) st.InsertBefore(fpr, after); else st.Append(fpr);
-        }
+        var fp = EnsureFootnotesPart();
         var sty = BuiltIns.EnsureStyle(Doc.Pkg, "FootnoteText"); var rsty = BuiltIns.EnsureStyle(Doc.Pkg, "FootnoteReference");
         long id = fp.Footnotes.Elements<Footnote>().Select(f => f.Id?.Value ?? 0).DefaultIfEmpty(0).Max() + 1;
         var refRun = new Run(new RunProperties(new RunStyle { Val = rsty }), new FootnoteReference { Id = id });

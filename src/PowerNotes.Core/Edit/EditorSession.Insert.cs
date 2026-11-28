@@ -220,18 +220,7 @@ public sealed partial class EditorSession
         if (Caret.P.Ancestors<Body>().Count() == 0 || Caret.P.Ancestors<Footnote>().Any() || Caret.P.Ancestors<Endnote>().Any()) throw new InvalidOperationException("Le note si inseriscono solo nel corpo del documento.");
         text = XmlOps.Clean(text ?? "");
         Begin();
-        var main = Doc.Pkg.MainDocumentPart!;
-        const string Wns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
-        var ep = main.EndnotesPart ?? main.AddNewPart<EndnotesPart>();
-        ep.Endnotes ??= new Endnotes(
-            new Endnote($"<w:endnote {Wns} w:type=\"separator\" w:id=\"-1\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:separator/></w:r></w:p></w:endnote>"),
-            new Endnote($"<w:endnote {Wns} w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:endnote>"));
-        if (main.DocumentSettingsPart?.Settings is { } st && st.GetFirstChild<EndnoteDocumentWideProperties>() == null)
-        {
-            var after = st.ChildElements.FirstOrDefault(x => x.LocalName is "compat" or "docVars" or "rsids" or "mathPr" or "attachedSchema" or "themeFontLang" or "clrSchemeMapping" or "doNotIncludeSubdocsInStats" or "doNotAutoCompressPictures" or "forceUpgrade" or "captions" or "readModeInkLockDown" or "smartTagType" or "schemaLibrary" or "shapeDefaults" or "doNotEmbedSmartTags" or "decimalSymbol" or "listSeparator");
-            var epr = new EndnoteDocumentWideProperties(new EndnoteSpecialReference { Id = -1 }, new EndnoteSpecialReference { Id = 0 });
-            if (after != null) st.InsertBefore(epr, after); else st.Append(epr);
-        }
+        var ep = EnsureEndnotesPart();
         var sty = BuiltIns.EnsureStyle(Doc.Pkg, "EndnoteText"); var rsty = BuiltIns.EnsureStyle(Doc.Pkg, "EndnoteReference");
         long id = ep.Endnotes.Elements<Endnote>().Select(f => f.Id?.Value ?? 0).DefaultIfEmpty(0).Max() + 1;
         XmlOps.PlaceRun(Caret.P, Caret.Off, new Run(new RunProperties(new RunStyle { Val = rsty }), new EndnoteReference { Id = id }));
