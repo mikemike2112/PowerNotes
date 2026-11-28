@@ -173,4 +173,59 @@ public class RoundTripTests
         using (var z = ZipFile.Open(bad2, ZipArchiveMode.Update)) WriteEntry(z, "word/document.xml", "<w:document><w:body>");
         Assert.Throws<DocumentLoadException>(() => { using var d = WordDoc.Open(bad2); _ = d.Layout(); });
     }
+
+    static readonly string[] Structural = ["w:ins ", "w:del ", "w:sdt>", "w:fldChar ", "w:fldSimple ", "w:hyperlink ", "w:txbxContent", "w:commentRangeStart", "m:oMath>", "w:drawing>", "w:footnoteReference", "w:bookmarkStart", "<w:tbl>", "w:sectPr", "w:pict>", "mc:AlternateContent"];
+
+    static Dictionary<string, int> Count(string path)
+    {
+        using var z = ZipFile.OpenRead(path);
+        var xml = ReadEntry(z, "word/document.xml");
+        return Structural.ToDictionary(k => k, k => System.Text.RegularExpressions.Regex.Matches(xml, System.Text.RegularExpressions.Regex.Escape(k.StartsWith("<") ? k : "<" + k)).Count);
+    }
+
+    /// <summary>Modifica (testo, grassetto su tutto, maiuscole, allineamento) e salvataggio: SDT, campi, revisioni, caselle di testo, equazioni, segnalibri, tabelle ecc. restano nel file.</summary>
+    [Theory, MemberData(nameof(Names))]
+    public void CorpusStructure_SurvivesEditAndSave(string name)
+    {
+        var src = Path.Combine(TestPaths.Corpus, name + ".docx");
+        var dst = Out(name, "-edit");
+        using (var d = WordDoc.Open(src))
+        {
+            var s = new EditorSession(d);
+            s.Type("X");
+            s.SelectAll();
+            s.ApplyRun(r => r.Bold = new DocumentFormat.OpenXml.Wordprocessing.Bold());
+            s.ChangeCase(CaseMode.Upper);
+            s.SetAlignment(Align.Center);
+            d.Save(dst);
+        }
+        var a = Count(src); var b = Count(dst);
+        foreach (var k in Structural) Assert.True(a[k] == b[k], $"{name}: {k} era {a[k]}, ora {b[k]}");
+        using var z = ZipFile.OpenRead(src); using var z2 = ZipFile.OpenRead(dst);
+        Assert.Equal(z.Entries.Select(e => e.FullName).OrderBy(x => x), z2.Entries.Select(e => e.FullName).OrderBy(x => x));
+    }
+
+    [Fact]
+    public void SyntheticSdtMathComment_SurviveEditAndSave()
+    {
+        var src = Out("synth-src");
+        using (var d = WordDoc.CreateNew())
+        {
+            var body = d.Body;
+            const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"";
+            body.InsertAt(new DocumentFormat.OpenXml.Wordprocessing.SdtBlock($"<w:sdt {W}><w:sdtPr><w:alias w:val=\"Controllo\"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>dentro sdt</w:t></w:r></w:p></w:sdtContent></w:sdt>"), 0);
+            body.InsertAt(new DocumentFormat.OpenXml.Wordprocessing.Paragraph($"<w:p {W}><m:oMathPara><m:oMath><m:r><m:t>x+1</m:t></m:r></m:oMath></m:oMathPara><w:commentRangeStart w:id=\"7\"/><w:r><w:t>commentato</w:t></w:r><w:commentRangeEnd w:id=\"7\"/></w:p>"), 1);
+            d.Save(src);
+        }
+        var dst = Out("synth-dst");
+        using (var d = WordDoc.Open(src))
+        {
+            var s = new EditorSession(d);
+            s.Type("Z"); s.SelectAll(); s.ApplyRun(r => r.Italic = new DocumentFormat.OpenXml.Wordprocessing.Italic()); s.ChangeCase(CaseMode.Upper);
+            d.Save(dst);
+        }
+        using var z = ZipFile.OpenRead(dst);
+        var xml = ReadEntry(z, "word/document.xml");
+        Assert.Contains("w:sdt>", xml); Assert.Contains("Controllo", xml); Assert.Contains("m:oMath>", xml); Assert.Contains("x+1", xml); Assert.Contains("commentRangeStart", xml); Assert.Contains("commentRangeEnd", xml);
+    }
 }

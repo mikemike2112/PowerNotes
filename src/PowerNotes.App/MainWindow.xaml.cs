@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     // ---------- documento ----------
     void Load(WordDoc d)
     {
+        _find?.Close(); _find = null;   // la finestra Trova tiene la sessione del documento precedente
         _doc?.Dispose();
         _doc = d; _s = new EditorSession(d); _wcVersion = -1; _navVer = -1;
         View.Session = _s;

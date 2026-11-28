@@ -208,4 +208,24 @@ public class BugfixCommandTests
         row.TableRowProperties = new TableRowProperties(new TableRowHeight { Val = 30000, HeightType = HeightRuleValues.Exact });
         Assert.NotEmpty(d.Layout().Pages);
     }
+
+    [Theory]
+    [InlineData(0, 0, 1440, 1)]
+    [InlineData(100, 100, 1440, 1)]
+    [InlineData(11906, 16838, 1440, 12)]
+    [InlineData(2000, 3000, 900, 6)]
+    [InlineData(11906, 300, 1440, 1)]
+    public void Layout_DegeneratePage_TerminatesWithoutThrowing(uint w, uint h, int margin, int cols)
+    {
+        var (d, s) = NewDoc();
+        s.Type(string.Join(" ", Enumerable.Repeat("parola lunghissima", 40)));
+        s.InsertTable(3, 3);
+        var sp = d.Body.Elements<SectionProperties>().Last();
+        sp.GetFirstChild<PageSize>()!.Width = w; sp.GetFirstChild<PageSize>()!.Height = h;
+        var m = sp.GetFirstChild<PageMargin>()!; m.Top = margin; m.Bottom = margin; m.Left = (uint)margin; m.Right = (uint)margin;
+        sp.AppendChild(new Columns { ColumnCount = (short)cols, Space = "720" });
+        var task = Task.Run(() => d.Layout().Pages.Count);
+        Assert.True(task.Wait(TimeSpan.FromSeconds(20)), "layout non termina");
+        Assert.True(task.Result >= 1);
+    }
 }

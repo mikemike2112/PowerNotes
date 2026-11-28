@@ -111,7 +111,7 @@ public sealed class FindDialog : Window
     void ReplaceOne()
     {
         if (_find.Text.Length == 0) return;
-        if (_s.HasSelection && string.Equals(_s.SelectedText(), _find.Text, _case.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)) _s.Type(_repl.Text);
+        if (_s.HasSelection && string.Equals(_s.SelectedText(), _find.Text, _case.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)) { if (_repl.Text.Length == 0) _s.DeleteSelection(); else _s.Type(_repl.Text); }   // Type("") non fa nulla: con sostituzione vuota si elimina
         FindNext();
     }
 
