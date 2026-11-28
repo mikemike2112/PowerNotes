@@ -97,10 +97,24 @@ public sealed partial class EditorSession
 {
     public sealed record TextStats(int Words, int Chars, int CharsNoSpaces, int Paragraphs);
 
-    /// <summary>Conteggio del corpo (o della selezione). ponytail: note, caselle di testo e intestazioni escluse → includerle come Word.</summary>
-    public TextStats Stats(bool selectionOnly = false)
+
+    /// <summary>Paragrafi di note a piè di pagina/di chiusura (senza separatori) e caselle di testo (senza il Fallback di mc:AlternateContent, che duplica la scelta).</summary>
+    IEnumerable<string> ExtraTexts()
     {
-        string[] paras = selectionOnly && HasSelection ? SelectedText().Split('\n') : Paragraphs().Select(ParaText.Text).ToArray();
+        var main = Doc.Pkg.MainDocumentPart!;
+        static string T(Paragraph p) => string.Concat(p.Descendants<Text>().Select(t => t.Text));
+        foreach (var fn in (main.FootnotesPart?.Footnotes?.Elements<Footnote>() ?? Enumerable.Empty<Footnote>()).Where(f => f.Type == null || f.Type.Value == FootnoteEndnoteValues.Normal))
+            foreach (var p in fn.Descendants<Paragraph>()) yield return T(p);
+        foreach (var en in (main.EndnotesPart?.Endnotes?.Elements<Endnote>() ?? Enumerable.Empty<Endnote>()).Where(f => f.Type == null || f.Type.Value == FootnoteEndnoteValues.Normal))
+            foreach (var p in en.Descendants<Paragraph>()) yield return T(p);
+        foreach (var tb in Doc.Body.Descendants<TextBoxContent>().Where(x => !x.Ancestors<AlternateContentFallback>().Any()))
+            foreach (var p in tb.Elements<Paragraph>()) yield return T(p);
+    }
+
+    /// <summary>Conteggio del corpo o della selezione; extra: aggiunge note e caselle di testo. ponytail: intestazioni/piè escluse (come Word) e caselle di testo senza forme annidate.</summary>
+    public TextStats Stats(bool selectionOnly = false, bool extra = false)
+    {
+        string[] paras = selectionOnly && HasSelection ? SelectedText().Split('\n') : Paragraphs().Select(ParaText.Text).Concat(extra ? ExtraTexts() : []).ToArray();
         int w = 0, c = 0, cn = 0;
         foreach (var t in paras)
         {

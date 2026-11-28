@@ -143,3 +143,21 @@ public class RevisionScopeTests
         TableCommandTests.AssertValid(d);
     }
 }
+
+public class StatsExtraTests
+{
+    [Fact]
+    public void Stats_Extra_IncludesFootnotesAndTextBoxes_NotFallbackDuplicate()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("uno due");
+        s.InsertFootnote("nota di prova");
+        Assert.Equal(2, s.Stats().Words);
+        Assert.Equal(2 + 3, s.Stats(false, true).Words);
+        var host = s.Paragraphs()[0];
+        host.Append(new Run(new TextBoxContent(new Paragraph(new Run(new Text("casella testo"))))));   // 2 parole
+        host.Append(new Run(new DocumentFormat.OpenXml.AlternateContent(new DocumentFormat.OpenXml.AlternateContentFallback(new Run(new TextBoxContent(new Paragraph(new Run(new Text("duplicato")))))))));
+        Assert.Equal(2 + 3 + 2, s.Stats(false, true).Words);
+        Assert.Equal(2, s.Stats().Words);
+    }
+}

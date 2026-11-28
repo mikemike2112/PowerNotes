@@ -254,7 +254,7 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 - [ ] **P2** Editor
 - [ ] **P1** Ortografia e Grammatica
 - [ ] **P2** Thesaurus...
-- [x] **P1** Conteggio parole — finestra (pagine, parole, caratteri con/senza spazi, paragrafi; selezione e documento) e barra di stato «X di Y parole» con selezione; solo corpo — test Core
+- [x] **P1** Conteggio parole — finestra (pagine, parole, caratteri con/senza spazi, paragrafi; selezione e documento) e barra di stato «X di Y parole» con selezione; la finestra mostra anche il totale con note e caselle di testo; intestazioni escluse — test Core
 
 ### Comandi vocali
 - [ ] **P2** Leggi ad alta voce

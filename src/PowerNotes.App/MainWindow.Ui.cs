@@ -652,9 +652,9 @@ public partial class MainWindow
 
     void WordCount_Click()
     {
-        var a = _s.Stats(); var sel = _s.HasSelection ? _s.Stats(true) : null;
-        string F(EditorSession.TextStats t) => $"Pagine: {View.PageCount}\nParole: {t.Words}\nCaratteri (senza spazi): {t.CharsNoSpaces}\nCaratteri (spazi inclusi): {t.Chars}\nParagrafi: {t.Paragraphs}";
-        ThemedDialog.Show(this, (sel != null ? "Selezione\n" + F(sel).Replace($"Pagine: {View.PageCount}\n", "") + "\n\nDocumento\n" : "") + F(a), "Conteggio parole");
+        var a = _s.Stats(); var ax = _s.Stats(false, true); var sel = _s.HasSelection ? _s.Stats(true) : null;
+        string F(EditorSession.TextStats t, EditorSession.TextStats x) => $"Pagine: {View.PageCount}\nParole: {t.Words} (con note e caselle di testo: {x.Words})\nCaratteri (senza spazi): {t.CharsNoSpaces} ({x.CharsNoSpaces})\nCaratteri (spazi inclusi): {t.Chars} ({x.Chars})\nParagrafi: {t.Paragraphs} ({x.Paragraphs})";
+        ThemedDialog.Show(this, (sel != null ? $"Selezione\nParole: {sel.Words}\nCaratteri (senza spazi): {sel.CharsNoSpaces}\nCaratteri (spazi inclusi): {sel.Chars}\nParagrafi: {sel.Paragraphs}\n\nDocumento\n" : "") + F(a, ax), "Conteggio parole");
     }
 
     void InsertEndnote_Click()
