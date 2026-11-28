@@ -360,6 +360,12 @@ public partial class MainWindow
         var rev = NewTab("Revisione");
         g = Group(rev, "Strumenti di correzione");
         Large(g, "Conteggio parole", "generic", () => WordCount_Click(), "Conteggio parole: parole, caratteri, paragrafi, pagine (della selezione se presente)");
+        g = Group(rev, "Commenti");
+        var cmb = new StackPanel();
+        Small(cmb, "Nuovo commento", "generic", () => Comment_Click(), "Nuovo commento sulla selezione (o sul cursore)");
+        Small(cmb, "Elimina commento", "generic", () => Do(() => { if (!_s.DeleteComment()) ThemedDialog.Show(this, "Nessun commento sul cursore o nella selezione.", "Commenti"); }), "Elimina il commento sul cursore");
+        Small(cmb, "Mostra commenti", "generic", () => ShowComments_Click(), "Elenca i commenti del documento");
+        g.Children.Add(cmb);
         g = Group(rev, "Rilevamento modifiche");
         var rv1 = new StackPanel();
         Small(rv1, "Accetta", "generic", () => Do(() => { if (!_s.AcceptRevisionsAtSelection()) ThemedDialog.Show(this, "Nessuna modifica rilevata sul cursore o nella selezione.", "Revisione"); }), "Accetta la modifica sul cursore o quelle nella selezione");
@@ -627,6 +633,21 @@ public partial class MainWindow
         var d = new FormDialog(this, "Simbolo", new FormField("Simbolo", opts[0], opts));
         if (d.ShowDialog() != true) return;
         Do(() => _s.Type(d.Values[0]));
+    }
+
+    void Comment_Click()
+    {
+        var d = new FormDialog(this, "Nuovo commento", new FormField("Commento", ""), new FormField("Autore", _settings.Author ?? "Autore"));
+        if (d.ShowDialog() != true) return;
+        string text = d.Values[0], author = d.Values[1].Trim();
+        if (author.Length > 0 && author != _settings.Author) { _settings.Author = author; _settings.Save(); }
+        Do(() => _s.InsertComment(text, author));
+    }
+
+    void ShowComments_Click()
+    {
+        var cs = _s.Comments();
+        ThemedDialog.Show(this, cs.Count == 0 ? "Il documento non contiene commenti." : string.Join("\n\n", cs.Select(c => $"{c.Author} su «{(c.Anchor.Length > 40 ? c.Anchor[..40] + "…" : c.Anchor)}»:\n{c.Text}")), "Commenti");
     }
 
     void WordCount_Click()

@@ -6,6 +6,7 @@ namespace PowerNotes.Core.Settings;
 public sealed class AppSettings
 {
     public bool Dark { get; set; } = true;   // predefinito: scuro alla prima apertura
+    public string? Author { get; set; }   // autore di commenti; assente = "Autore"
 
     public static string DefaultPath => Environment.GetEnvironmentVariable("POWERNOTES_SETTINGS")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PowerNotes", "settings.json");

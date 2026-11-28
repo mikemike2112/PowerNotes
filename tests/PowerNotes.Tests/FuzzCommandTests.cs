@@ -23,7 +23,7 @@ public class FuzzCommandTests
             int len = ParaText.Length(p);
             s.SetCaret(p, rnd.Next(len + 1));
             if (rnd.Next(3) == 0) s.SetCaret(ps[rnd.Next(ps.Count)], rnd.Next(5), true);
-            int op = rnd.Next(18);
+            int op = rnd.Next(21);
             log.Add(op.ToString());
             try
             {
@@ -47,6 +47,9 @@ public class FuzzCommandTests
                     case 15: { var f = s.CopyFragment(); if (f != null) s.PasteFragment(f, true); break; }
                     case 16: s.Undo(); break;
                     case 17: s.ChangeIndent(36); break;
+                    case 18: s.InsertComment("nota", "Mario Rossi"); break;
+                    case 19: s.DeleteComment(); break;
+                    case 20: s.InsertComment("altra"); s.Undo(); break;
                 }
             }
             catch (InvalidOperationException e) when (!e.Message.Contains("Sequence")) { /* rifiuto dichiarato */ }

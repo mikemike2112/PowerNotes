@@ -368,6 +368,13 @@ public sealed partial class EditorSession
         catch (Exception ex) when (ex is System.Xml.XmlException or ArgumentException or InvalidOperationException or FormatException) { throw new InvalidOperationException("Appunti non validi.", ex); }
         var paras = frag.Elements<Paragraph>().Select(p => (Paragraph)p.CloneNode(true)).ToList();
         if (paras.Count == 0) return;
+        // ponytail: segnalibri, intervalli di commento e richiami di nota/commento non si copiano (id duplicati = file corrotto) → duplicarli con nuovi id
+        foreach (var p in paras)
+        {
+            foreach (var m in p.Descendants().Where(x => x is CommentRangeStart or CommentRangeEnd or BookmarkStart or BookmarkEnd).ToList()) m.Remove();
+            foreach (var m in p.Descendants().Where(x => x is CommentReference or FootnoteReference or EndnoteReference).ToList())
+                if (m.Parent is Run r && r.ChildElements.All(c => c is RunProperties || c == m)) r.Remove(); else m.Remove();
+        }
         if (!sameDocument) foreach (var p in paras) foreach (var d in p.Descendants<Drawing>().ToList()) { var r = d.Ancestors<Run>().FirstOrDefault(); (r ?? (OpenXmlElement)d).Remove(); }
         Begin();
         if (HasSelection) DeleteSelectionCore();
