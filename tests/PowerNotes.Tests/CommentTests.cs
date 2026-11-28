@@ -155,4 +155,18 @@ public class CommentTests
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(s.CopyFragment()!, "<w:footnote ").Count);
         TableCommandTests.AssertValid(d);
     }
+
+    [Fact]
+    public void CommentedText_IsShadedInLayout_AndPlainAfterDelete()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("uno due tre\nquattro");
+        var ps = s.Paragraphs();
+        s.SetCaret(ps[0], 4); s.SetCaret(ps[1], 3, true); s.InsertComment("x");   // da "due" a "qua" (due paragrafi)
+        var rects = d.Layout().Pages[0].Prims.OfType<PowerNotes.Core.Layout.RectPrim>().Where(r => r.Fill == "FFE9A8").ToList();
+        Assert.True(rects.Count >= 3, $"riquadri: {rects.Count}");   // due, tre, qua
+        Assert.All(rects, r => Assert.True(r.W > 1 && r.H > 5));
+        s.SetCaret(s.Paragraphs()[1], 1); Assert.True(s.DeleteComment());
+        Assert.DoesNotContain(d.Layout().Pages[0].Prims.OfType<PowerNotes.Core.Layout.RectPrim>(), r => r.Fill == "FFE9A8");
+    }
 }

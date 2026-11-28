@@ -580,6 +580,41 @@ public sealed class LayoutEngine
     }
 
     // ================= emissione =================
+    // ponytail: i commenti si vedono come sfondo sul testo ancorato (niente palloncini a margine) → riquadro dei commenti
+    const string CommentFill = "FFE9A8";
+    Dictionary<Paragraph, List<(int S, int E)>>? _cmt;
+
+    Dictionary<Paragraph, List<(int S, int E)>> CommentRanges()
+    {
+        var res = new Dictionary<Paragraph, List<(int, int)>>();
+        var body = _doc.MainDocumentPart?.Document?.Body;
+        var starts = body?.Descendants<CommentRangeStart>().ToList();
+        if (body == null || starts == null || starts.Count == 0) return res;
+        var paras = body.Descendants<Paragraph>().Where(p => !p.Ancestors<Run>().Any()).ToList();
+        var idx = new Dictionary<Paragraph, int>(); for (int i = 0; i < paras.Count; i++) idx[paras[i]] = i;
+        static int Off(Paragraph p, OpenXmlElement el)
+        {
+            var all = p.Descendants().ToList(); int ei = all.IndexOf(el), off = 0;
+            foreach (var l in ParaText.Leaves(p)) if (all.IndexOf(l.El) < ei) off = l.End;
+            return off;
+        }
+        var ends = body.Descendants<CommentRangeEnd>().ToList();
+        foreach (var s in starts)
+        {
+            var e = ends.FirstOrDefault(x => x.Id?.Value == s.Id?.Value);
+            if (e == null || s.Ancestors<Paragraph>().FirstOrDefault() is not { } sp || e.Ancestors<Paragraph>().FirstOrDefault() is not { } ep || !idx.TryGetValue(sp, out int i1) || !idx.TryGetValue(ep, out int i2) || i2 < i1) continue;
+            int so = Off(sp, s), eo = Off(ep, e);
+            for (int i = i1; i <= i2; i++)
+            {
+                int a = i == i1 ? so : 0, b = i == i2 ? eo : int.MaxValue;
+                if (b <= a) continue;
+                if (!res.TryGetValue(paras[i], out var l)) res[paras[i]] = l = new();
+                l.Add((a, b));
+            }
+        }
+        return res.ToDictionary(kv => kv.Key, kv => kv.Value);
+    }
+
     static readonly Dictionary<string, string> Hl = new(StringComparer.OrdinalIgnoreCase)
     {
         ["yellow"] = "FFFF00", ["green"] = "00FF00", ["cyan"] = "00FFFF", ["magenta"] = "FF00FF", ["blue"] = "0000FF", ["red"] = "FF0000",
@@ -621,6 +656,14 @@ public sealed class LayoutEngine
                     continue;
                 }
                 if (a.K is 't' or 'b' or 'p') { if (a.K == 't' && f.Underline) { } continue; }
+                if ((_cmt ??= CommentRanges()).Count > 0 && _cmt.TryGetValue(p.P, out var crs) && a.Len > 0)
+                    foreach (var (cs, ce) in crs)
+                    {
+                        int o1 = Math.Max(cs, a.Start), o2 = Math.Min(ce, a.Start + a.Len);
+                        if (o2 <= o1) continue;
+                        double lh2 = FontCatalog.LineHeight(f.Font, f.EffSize, f.Bold, f.Italic);
+                        _pg.Prims.Add(new RectPrim { X = x + s.W * (o1 - a.Start) / a.Len, Y = baseY - FontCatalog.AscentOf(f.Font, f.EffSize, f.Bold, f.Italic) + sh, W = s.W * (o2 - o1) / a.Len, H = lh2, Fill = CommentFill });
+                    }
                 if (f.Highlight != null && Hl.TryGetValue(f.Highlight, out var hc))
                 {
                     double lh = FontCatalog.LineHeight(f.Font, f.EffSize, f.Bold, f.Italic);
