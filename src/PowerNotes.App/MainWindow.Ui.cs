@@ -136,6 +136,8 @@ public partial class MainWindow
 
     public bool CurrentFilePage => FilePage.Visibility == Visibility.Visible;
 
+    public void SelectTab(string name) => SelectTab(_tabs.FindIndex(t => t.Name == name));
+
     public void SelectTab(int i)
     {
         if (i < 0 || i >= _tabs.Count) return;

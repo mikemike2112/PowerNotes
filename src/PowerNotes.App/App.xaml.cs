@@ -17,7 +17,7 @@ public partial class App : Application
         };
         var w = new MainWindow();
         string? dlgShot = null; bool dlgHold = false; string? modalKind = null, modalOut = null; double width = 0; string? shot = null; double zoom = 1; bool light = false; int tab = 0; int sel = 0;
-        string? path = null; string? selftest = null;
+        string? path = null; string? selftest = null; string? selftest2 = null;
         for (int i = 0; i < e.Args.Length; i++)
         {
             switch (e.Args[i])
@@ -32,6 +32,7 @@ public partial class App : Application
                 case "--dialog-hold": dlgShot = "-"; dlgHold = true; break;
                 case "--dialog-shot": dlgShot = e.Args[++i]; break;
                 case "--selftest": selftest = e.Args[++i]; break;
+                case "--selftest2": selftest2 = e.Args[++i]; break;
                 default: path ??= e.Args[i]; break;
             }
         }
@@ -40,7 +41,7 @@ public partial class App : Application
         w.View.SetZoom(zoom);
         w.SelectTab(tab);
         if (width > 0) { w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = 20; w.Top = 20; w.Width = width; }
-        if (shot == null && selftest == null) w.WindowState = WindowState.Maximized;
+        if (shot == null && selftest == null && selftest2 == null) w.WindowState = WindowState.Maximized;
         w.Show();
         if (modalKind != null)
         {
@@ -69,6 +70,16 @@ public partial class App : Application
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); await Task.Delay(400);
                 DialogShot.Capture(d, dlgShot);
                 d.Close(); Shutdown();
+            });
+        }
+        if (selftest2 != null)
+        {
+            w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, async () =>
+            {
+                int fails;
+                try { fails = await SelfTestFeatures.Run(w, selftest2); }
+                catch (Exception ex) { Directory.CreateDirectory(selftest2); File.WriteAllText(Path.Combine(selftest2, "selftest-errore.txt"), ex.ToString()); fails = 99; }
+                Shutdown(fails);
             });
         }
         if (selftest != null)

@@ -118,7 +118,8 @@ public partial class MainWindow : Window
     }
 
     // ---------- menu File ----------
-    void New_Click(object s, RoutedEventArgs e) { if (ConfirmDiscard()) Load(WordDoc.CreateNew()); }
+    public void NewDocument() { if (ConfirmDiscard()) Load(WordDoc.CreateNew()); }
+    void New_Click(object s, RoutedEventArgs e) => NewDocument();
     void Open_Click(object s, RoutedEventArgs e)
     {
         if (!ConfirmDiscard()) return;

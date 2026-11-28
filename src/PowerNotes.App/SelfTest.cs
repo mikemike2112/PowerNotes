@@ -14,20 +14,20 @@ namespace PowerNotes.App;
 /// <summary>Autotest dell'interfaccia reale (`PowerNotes.exe --selftest cartella`): eventi di tastiera/testo/click veri sulla superficie e sui pulsanti del ribbon, verifiche sul documento, screenshot.</summary>
 static class SelfTest
 {
-    static readonly List<string> Log = new();
-    static int _fail;
+    internal static readonly List<string> Log = new();
+    internal static int _fail;
 
-    static void Check(bool ok, string what) { Log.Add((ok ? "OK    " : "FALLITO ") + what); if (!ok) _fail++; }
+    internal static void Check(bool ok, string what) { Log.Add((ok ? "OK    " : "FALLITO ") + what); if (!ok) _fail++; }
 
-    static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+    internal static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
 
-    static void KeyDown(UIElement el, Key k) =>
+    internal static void KeyDown(UIElement el, Key k) =>
         el.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(el), Environment.TickCount, k) { RoutedEvent = Keyboard.KeyDownEvent });
 
-    static void TextIn(UIElement el, string t) =>
+    internal static void TextIn(UIElement el, string t) =>
         el.RaiseEvent(new TextCompositionEventArgs(InputManager.Current.PrimaryKeyboardDevice, new TextComposition(InputManager.Current, el, t)) { RoutedEvent = TextCompositionManager.TextInputEvent });
 
-    static T? Find<T>(DependencyObject root, Func<T, bool> pred) where T : DependencyObject
+    internal static T? Find<T>(DependencyObject root, Func<T, bool> pred) where T : DependencyObject
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
@@ -39,14 +39,14 @@ static class SelfTest
         return null;
     }
 
-    static void ClickButton(MainWindow w, string content)
+    internal static void ClickButton(MainWindow w, string content)
     {
         var b = Find<ButtonBase>(w, x => System.Windows.Automation.AutomationProperties.GetName(x) == content);
         if (b == null) { Check(false, $"pulsante '{content}' trovato"); return; }
         b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
     }
 
-    static void Shot(MainWindow w, string path)
+    internal static void Shot(MainWindow w, string path)
     {
         var el = (FrameworkElement)w.Content;
         var rtb = new RenderTargetBitmap((int)el.ActualWidth, (int)el.ActualHeight, 96, 96, PixelFormats.Pbgra32);
@@ -103,7 +103,7 @@ static class SelfTest
         var cells = w.Doc.Body.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableCell>().ToList();
         v.ClickAt(v.PointFor(cells[0].Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>().First(), 0)!.Value, false);
         v.ClickAt(v.PointFor(cells[1].Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>().First(), 0)!.Value, true); await Idle();
-        w.SelectTab(6); await Idle();
+        w.SelectTab("Layout di tabella"); await Idle();
         ClickButton(w, "Unisci celle"); await Idle();
         Check(w.Doc.Body.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableRow>().First().Elements<DocumentFormat.OpenXml.Wordprocessing.TableCell>().Count() == 2, "unione di due celle dalla scheda Tabella");
         KeyDown(v, Key.Tab); TextIn(v, "cella"); await Idle();
@@ -163,7 +163,7 @@ static class SelfTest
         Check(w.Session.Paragraphs().Count == nParas && !string.Join("|", w.Session.Paragraphs().Select(ParaText.Text)).Contains("NON DEVE"), "in lettura non si modifica");
         ClickButton(w, "Layout di stampa"); await Idle();
         Check(!w.ReadMode, "Layout di stampa esce dalla lettura");
-        w.SelectTab(4); await Idle();
+        w.SelectTab("Visualizza"); await Idle();
         var nav = Find<CheckBox>(w, c => c.Content is string t && t == "Riquadro di spostamento")!;
         nav.IsChecked = true; nav.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await Idle();
         Check(w.NavItems >= 1, $"riquadro di spostamento elenca i titoli ({w.NavItems})");

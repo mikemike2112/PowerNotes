@@ -80,6 +80,7 @@ public sealed class OfficeFixture : IDisposable
             Write(z, "word/document.xml", x);
         }
 
+        foreach (var accept in new[] { true, false }) { var path = Path.Combine(Dir, accept ? "features-accept.docx" : "features-reject.docx"); FeatureFiles.Build(path, accept); files.Add(path); }
         var json = Path.Combine(Dir, "result.json");
         var psi = new ProcessStartInfo("powershell", $"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(TestPaths.Tools, "word-inspect.ps1")}\" -Out \"{json}\" -Paths \"{string.Join(",", files)}\"")
         { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true, CreateNoWindow = true };
@@ -183,5 +184,16 @@ public class OfficeComTests(OfficeFixture fx)
     {
         Assert.Empty(PackageIntegrity.Problems(Path.Combine(fx.Dir, name + ".saved.docx")));
         Assert.Empty(PackageIntegrity.Problems(Path.Combine(TestPaths.Corpus, name + ".docx")));   // l'originale è pulito: il rilevatore non dà falsi positivi
+    }
+
+    [Theory, InlineData("features-accept", "abNEW"), InlineData("features-reject", "abOLD")]
+    public void CommentColorBordersRevisionsAndPaste_OpenInWordWithoutRepair(string name, string revisionText)
+    {
+        var r = R(name + ".docx");
+        Assert.True(r.GetProperty("ok").GetBoolean(), "file con commento/colore/bordi/revisioni non si apre in Word: " + r.GetProperty("error"));
+        var text = r.GetProperty("text").GetString()!;
+        Assert.Contains(revisionText, text); Assert.Contains("uno", text); Assert.Contains("quattro", text);
+        Assert.DoesNotContain(revisionText == "abNEW" ? "OLD" : "NEW", text);
+        Assert.Empty(PackageIntegrity.Problems(Path.Combine(fx.Dir, name + ".docx")));
     }
 }
