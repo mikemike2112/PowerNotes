@@ -67,7 +67,7 @@ public sealed class DocumentView : FrameworkElement
 
     public void SetZoom(double z)
     {
-        Zoom = Math.Clamp(z, 0.25, 4.0);
+        Zoom = double.IsNaN(z) ? 1 : Math.Clamp(z, 0.25, 4.0);   // NaN (pagina larga 0): il righello non finirebbe di disegnare
         InvalidateMeasure(); InvalidateVisual(); StateChanged?.Invoke();
     }
 

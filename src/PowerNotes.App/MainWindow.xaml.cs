@@ -366,6 +366,7 @@ public partial class MainWindow : Window
         var v = d.Values;
         double w, h;
         switch (v[0]) { case "A5": (w, h) = (419.5, 595.3); break; case "Letter": (w, h) = (612, 792); break; case "Legal": (w, h) = (612, 1008); break; default: (w, h) = (595.3, 841.9); break; }
+        if (paper == "Personalizzato" && v[0] == "A4") (w, h) = (p.Width, p.Height);   // formato personalizzato non toccato: resta com'è (il campo mostra A4 solo come segnaposto)
         bool land = v[1] == "Orizzontale";
         var m = new double[4];
         for (int i = 0; i < 4; i++)
