@@ -438,6 +438,7 @@ public sealed partial class EditorSession
             for (int pi = Math.Max(0, cur.PageIndex - 1); pi <= Math.Min(L.Pages.Count - 1, cur.PageIndex + 1); pi++)
                 foreach (var l in L.Pages[pi].Lines)
                 {
+                    if ((l.Story != Story.Body) != EditingHF) continue;   // il corpo non entra in intestazione/piè (e viceversa)
                     double rel = (pi - cur.PageIndex) * 100000.0 + l.Y;
                     double curY = cur.Y;
                     bool ok = dir > 0 ? rel > curY + 0.5 : rel < curY - 0.5;

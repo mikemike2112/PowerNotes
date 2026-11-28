@@ -357,16 +357,15 @@ public partial class MainWindow : Window
         var p = _s.GetPageSetup();
         const double Cm = 28.3465;
         string paper = EditorSession.PaperName(p.Width, p.Height);
+        string? custom = paper == "Personalizzato" ? $"Personalizzato ({F(Math.Min(p.Width, p.Height) / Cm)} × {F(Math.Max(p.Width, p.Height) / Cm)} cm)" : null;
         var d = new FormDialog(this, "Imposta pagina",
-            new FormField("Formato", paper == "Personalizzato" ? "A4" : paper, "A4", "A5", "Letter", "Legal"),
+            new FormField("Formato", custom ?? paper, custom != null ? [custom, "A4", "A5", "Letter", "Legal"] : ["A4", "A5", "Letter", "Legal"]),
             new FormField("Orientamento", p.Landscape ? "Orizzontale" : "Verticale", "Verticale", "Orizzontale"),
             new FormField("Margine superiore (cm)", F(p.Top / Cm)), new FormField("Margine inferiore (cm)", F(p.Bottom / Cm)),
             new FormField("Margine sinistro (cm)", F(p.Left / Cm)), new FormField("Margine destro (cm)", F(p.Right / Cm)));
         if (d.ShowDialog() != true) return;
         var v = d.Values;
-        double w, h;
-        switch (v[0]) { case "A5": (w, h) = (419.5, 595.3); break; case "Letter": (w, h) = (612, 792); break; case "Legal": (w, h) = (612, 1008); break; default: (w, h) = (595.3, 841.9); break; }
-        if (paper == "Personalizzato" && v[0] == "A4") (w, h) = (p.Width, p.Height);   // formato personalizzato non toccato: resta com'è (il campo mostra A4 solo come segnaposto)
+        var (w, h) = EditorSession.PaperDims(v[0]) ?? (p.Width, p.Height);   // voce «Personalizzato»: dimensioni invariate
         bool land = v[1] == "Orizzontale";
         var m = new double[4];
         for (int i = 0; i < 4; i++)

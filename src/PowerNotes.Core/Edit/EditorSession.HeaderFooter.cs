@@ -55,6 +55,9 @@ public sealed partial class EditorSession
         SetHeaderFooter(false, m.Text, m.Align, PageNumFormat.PageOfTotal);
     }
 
+    /// <summary>Dimensioni (pt, verticale) di un formato carta per nome; null se il nome non è uno dei formati noti (es. la voce «Personalizzato (…)»: le dimensioni restano quelle attuali).</summary>
+    public static (double W, double H)? PaperDims(string? name) => name switch { "A4" => (595.3, 841.9), "A5" => (419.5, 595.3), "Letter" => (612, 792), "Legal" => (612, 1008), _ => null };
+
     /// <summary>Nome del formato carta (A4, A5, Letter, Legal) dalle due dimensioni in punti, indipendentemente dall'orientamento; «Personalizzato» altrimenti.</summary>
     public static string PaperName(double widthPt, double heightPt)
     {

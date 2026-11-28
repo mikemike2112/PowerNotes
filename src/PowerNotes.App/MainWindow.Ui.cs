@@ -546,7 +546,8 @@ public partial class MainWindow
         if (!double.TryParse(v[1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var w) || !double.TryParse(v[2].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var h))
         { ThemedDialog.Show(this, "Dimensioni non valide.", "Forme"); return; }
         string? fill = v[3].Trim().TrimStart('#') is { Length: > 0 } f ? f : null, line = v[4].Trim().TrimStart('#') is { Length: > 0 } l ? l : null;
-        Do(() => _s.InsertShape(PowerNotes.Core.Layout.Shapes.Gallery[Array.IndexOf(names, v[0])].Prst, w, h, fill, line));
+        int si = Array.IndexOf(names, v[0]); if (si < 0) return;
+        Do(() => _s.InsertShape(PowerNotes.Core.Layout.Shapes.Gallery[si].Prst, w, h, fill, line));
     }
 
     void Icon_Click()
@@ -558,6 +559,7 @@ public partial class MainWindow
         if (col.Length != 6 || !col.All(Uri.IsHexDigit) || !double.TryParse(v[2].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var size) || size < 8 || size > 400)
         { ThemedDialog.Show(this, "Colore a 6 cifre esadecimali, dimensione da 8 a 400.", "Icone"); return; }
         int i = Array.IndexOf(names, v[0]);
+        if (i < 0) return;
         Do(() => _s.InsertImageData(Icons.Png(Icons.Gallery[i].Key, col), "Icona: " + names[i], size));
     }
 

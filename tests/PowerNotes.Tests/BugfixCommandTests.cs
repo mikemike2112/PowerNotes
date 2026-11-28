@@ -228,4 +228,59 @@ public class BugfixCommandTests
         Assert.True(task.Wait(TimeSpan.FromSeconds(20)), "layout non termina");
         Assert.True(task.Result >= 1);
     }
+
+    [Fact]
+    public void PaperDims_KnownNamesOnly()
+    {
+        Assert.Equal((612.0, 792.0), EditorSession.PaperDims("Letter"));
+        Assert.Equal((595.3, 841.9), EditorSession.PaperDims("A4"));
+        Assert.Null(EditorSession.PaperDims("Personalizzato (10 × 20 cm)"));
+        Assert.Null(EditorSession.PaperDims(null));
+    }
+
+    [Fact]
+    public void MoveVertical_BodyNeverEntersFooterOrHeader()
+    {
+        var (d, s) = NewDoc();
+        s.Type("corpo");
+        s.SetHeaderFooter(false, "Piè di pagina", Align.Left, PageNumFormat.None);
+        s.SetHeaderFooter(true, "Testata", Align.Left, PageNumFormat.None);
+        var body = d.Body.Elements<Paragraph>().First();
+        s.SetCaret(body, 5);
+        s.MoveVertical(1, false);
+        Assert.Same(body, s.Caret.P);
+        s.MoveVertical(-1, false);
+        Assert.Same(body, s.Caret.P);
+        s.MoveVertical(1, false, 600);
+        Assert.Same(body, s.Caret.P);
+    }
+
+    [Fact]
+    public void Navigation_AtDocumentEdges_NoThrowAndClamped()
+    {
+        var (d, s) = NewDoc();   // documento vuoto
+        foreach (var ext in new[] { false, true })
+        {
+            s.MoveHorizontal(-1, ext); s.MoveHorizontal(1, ext); s.MoveHorizontal(-1, ext, true); s.MoveHorizontal(1, ext, true);
+            s.MoveVertical(-1, ext); s.MoveVertical(1, ext); s.MoveVertical(1, ext, 500); s.MoveVertical(-1, ext, 500);
+            s.MoveLineEdge(false, ext); s.MoveLineEdge(true, ext); s.MoveLineEdge(true, ext, true); s.MoveLineEdge(false, ext, true);
+        }
+        s.SetCaretAt(0, 1e6, 1e6); s.SetCaretAt(0, -50, -50, true); s.SetCaretAt(99, 0, 0);
+        // documento con testo e tabella: clic oltre l'ultima riga, Ctrl+Fine, PagGiù oltre il fondo
+        s.Type("uno" + (char)10 + "due");
+        s.InsertTable(2, 2);
+        var last = s.Paragraphs()[^1];
+        s.MoveLineEdge(true, false, true);
+        Assert.Same(last, s.Caret.P);
+        s.MoveVertical(1, true, 5000);
+        Assert.Same(last, s.Caret.P); Assert.Equal(ParaTextLen(last), s.Caret.Off);
+        s.MoveLineEdge(false, true, true);
+        Assert.Same(s.Paragraphs()[0], s.Caret.P); Assert.Equal(0, s.Caret.Off);
+        Assert.True(s.HasSelection);
+        s.SetCaretAt(0, 300, 1e5);
+        Assert.NotNull(s.Caret.P);
+        s.SelectAll(); s.DeleteSelection(); s.Backspace(); s.DeleteForward();
+        Assert.NotEmpty(s.Paragraphs());
+    }
+    static int ParaTextLen(Paragraph p) => PowerNotes.Core.Model.ParaText.Length(p);
 }
