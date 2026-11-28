@@ -322,6 +322,8 @@ public partial class MainWindow
         var il = new StackPanel(); Small(il, "Forme", "generic", () => Shape_Click(), "Forme: rettangolo, ellisse, triangolo, freccia, stella…"); Small(il, "Icone", "generic", () => Icon_Click(), "Icone: inserisce un'icona come immagine"); g.Children.Add(il);
         g = Group(ins, "Collegamenti");
         var lk = new StackPanel(); Small(lk, "Collegamento", "generic", () => Link_Click(), "Collegamento: indirizzo web, e-mail o segnalibro (Ctrl+clic per aprirlo)"); Small(lk, "Segnalibro", "generic", () => Bookmark_Click(), "Segnalibro: aggiungi, vai a, elimina"); g.Children.Add(lk);
+        g = Group(ins, "Testo");
+        var tx = new StackPanel(); Small(tx, "Data e ora", "generic", () => DateTime_Click(), "Data e ora: inserisce la data/ora corrente come testo"); Small(tx, "Simbolo", "generic", () => Symbol_Click(), "Simbolo: inserisce un carattere speciale"); g.Children.Add(tx);
         g = Group(ins, "Intestazione e piè di pagina");
         var hf = new StackPanel();
         Small(hf, "Intestazione", "header", () => HeaderFooter(true)); Small(hf, "Piè di pagina", "footer", () => HeaderFooter(false));
@@ -590,6 +592,25 @@ public partial class MainWindow
             case "Elimina": Do(() => { if (!_s.DeleteBookmark(name)) throw new InvalidOperationException("Segnalibro non trovato."); }); break;
             default: Do(() => _s.AddBookmark(name)); break;
         }
+    }
+
+    // ponytail: data inserita come testo fisso (niente campo DATE) → campo aggiornabile
+    void DateTime_Click()
+    {
+        var now = DateTime.Now; var ci = System.Globalization.CultureInfo.CurrentCulture;
+        var opts = new[] { now.ToString("d", ci), now.ToString("D", ci), now.ToString("t", ci), now.ToString("g", ci) };
+        var d = new FormDialog(this, "Data e ora", new FormField("Formato", opts[0], opts));
+        if (d.ShowDialog() != true) return;
+        Do(() => _s.Type(d.Values[0]));
+    }
+
+    // ponytail: elenco fisso di simboli frequenti, niente tabella Unicode completa → griglia di caratteri
+    void Symbol_Click()
+    {
+        var opts = new[] { "©", "®", "™", "°", "±", "×", "÷", "≤", "≥", "≠", "≈", "∞", "€", "£", "¥", "§", "¶", "•", "…", "–", "—", "←", "→", "↑", "↓", "α", "β", "π", "µ", "Ω", "√", "✓" };
+        var d = new FormDialog(this, "Simbolo", new FormField("Simbolo", opts[0], opts));
+        if (d.ShowDialog() != true) return;
+        Do(() => _s.Type(d.Values[0]));
     }
 
     void InsertEndnote_Click()

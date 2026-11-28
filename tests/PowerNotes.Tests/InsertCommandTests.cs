@@ -278,4 +278,15 @@ public class InsertCommandTests
         var h = s.Headings();
         Assert.Equal([("Capitolo", 0), ("Sezione", 1)], h.Select(x => (x.Text, x.Level)).ToArray());
     }
+
+    [Fact]
+    public void Type_Symbols_RoundTrip()
+    {
+        var (d, s) = NewDoc();
+        s.Type("a©€✓—b");
+        Assert.Equal("a©€✓—b", AllText(d));
+        using var d2 = Reopen(d);
+        Assert.Equal("a©€✓—b", AllText(d2));
+        TableCommandTests.AssertValid(d);
+    }
 }

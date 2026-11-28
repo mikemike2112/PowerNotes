@@ -121,7 +121,7 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 
 ### Testo
 - [ ] **P2** Riga della firma
-- [ ] **P2** Data e ora...
+- [x] **P2** Data e ora... — formati breve/esteso/ora/completo come testo fisso (non campo DATE)
 - [ ] **P2** Oggetto...
 - [ ] **P2** Parti rapide
 - [ ] **P2** WordArt
@@ -129,7 +129,7 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 
 ### Simboli
 - [ ] **P1** Equazione
-- [ ] **P1** Simbolo
+- [x] **P1** Simbolo — 32 simboli frequenti scelti da elenco, inseriti come testo
 
 ### eSignature
 - [ ] **P2** Campi eSignature edizione Standard
