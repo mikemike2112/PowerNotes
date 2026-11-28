@@ -222,7 +222,7 @@ public sealed partial class EditorSession
         Begin();
         var ep = EnsureEndnotesPart();
         var sty = BuiltIns.EnsureStyle(Doc.Pkg, "EndnoteText"); var rsty = BuiltIns.EnsureStyle(Doc.Pkg, "EndnoteReference");
-        long id = ep.Endnotes.Elements<Endnote>().Select(f => f.Id?.Value ?? 0).DefaultIfEmpty(0).Max() + 1;
+        long id = ep.Endnotes!.Elements<Endnote>().Select(f => f.Id?.Value ?? 0).DefaultIfEmpty(0).Max() + 1;
         XmlOps.PlaceRun(Caret.P, Caret.Off, new Run(new RunProperties(new RunStyle { Val = rsty }), new EndnoteReference { Id = id }));
         var np = new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = sty }),
             new Run(new RunProperties(new RunStyle { Val = rsty }), new EndnoteReferenceMark()),

@@ -704,7 +704,7 @@ public sealed partial class EditorSession
         var main = Doc.Pkg.MainDocumentPart!;
         var fp = EnsureFootnotesPart();
         var sty = BuiltIns.EnsureStyle(Doc.Pkg, "FootnoteText"); var rsty = BuiltIns.EnsureStyle(Doc.Pkg, "FootnoteReference");
-        long id = fp.Footnotes.Elements<Footnote>().Select(f => f.Id?.Value ?? 0).DefaultIfEmpty(0).Max() + 1;
+        long id = fp.Footnotes!.Elements<Footnote>().Select(f => f.Id?.Value ?? 0).DefaultIfEmpty(0).Max() + 1;
         var refRun = new Run(new RunProperties(new RunStyle { Val = rsty }), new FootnoteReference { Id = id });
         XmlOps.PlaceRun(Caret.P, Caret.Off, refRun);
         var np = new Paragraph(new ParagraphProperties(new ParagraphStyleId { Val = sty }),

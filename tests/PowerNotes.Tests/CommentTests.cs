@@ -233,4 +233,54 @@ public class CommentTests
         Assert.Equal(pids.Count, pids.Distinct().Count());
         TableCommandTests.AssertValid(d);
     }
+
+    static void AssertBookmarksPaired(WordDoc d)
+    {
+        var st = d.Body.Descendants<BookmarkStart>().Select(b => b.Id!.Value).ToList(); var en = d.Body.Descendants<BookmarkEnd>().Select(b => b.Id!.Value).ToList();
+        Assert.Equal(st.OrderBy(x => x), en.OrderBy(x => x)); Assert.Equal(st.Count, st.Distinct().Count());
+        Assert.Equal(st.Count, d.Body.Descendants<BookmarkStart>().Select(b => b.Name!.Value).Distinct().Count());
+    }
+
+    static (WordDoc d, EditorSession s) Spanning()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("alfa\nbeta\ngamma");
+        var ps = s.Paragraphs();
+        s.SetCaret(ps[0], 2); s.SetCaret(ps[1], 2, true); s.AddBookmark("bk");   // al[fa|be]ta
+        return (d, s);
+    }
+
+    [Fact]
+    public void Bookmark_AcrossParagraphs_SurvivesMerge_AndPartialDeletes()
+    {
+        var (d, s) = Spanning(); var ps = s.Paragraphs();
+        s.SetCaret(ps[1], 0); s.Backspace();                                      // unisce alfa+beta
+        Assert.Equal("alfabeta|gamma", string.Join("|", s.Paragraphs().Select(ParaText.Text)));
+        Assert.Single(d.Body.Descendants<BookmarkStart>()); AssertBookmarksPaired(d); TableCommandTests.AssertValid(d);
+        var (d2, s2) = Spanning(); var q = s2.Paragraphs();
+        s2.SetCaret(q[0], 1); s2.SetCaret(q[1], 1, true); s2.DeleteSelection();   // taglia dentro il segnalibro: resta pari
+        AssertBookmarksPaired(d2); Assert.Single(d2.Body.Descendants<BookmarkStart>()); TableCommandTests.AssertValid(d2);
+        var (d3, s3) = Spanning(); var r = s3.Paragraphs();
+        s3.SetCaret(r[0], 0); s3.SetCaret(r[2], 2, true); s3.DeleteSelection();   // tutto il segnalibro è nella selezione: sparisce
+        Assert.Empty(d3.Body.Descendants<BookmarkStart>()); AssertBookmarksPaired(d3); TableCommandTests.AssertValid(d3);
+    }
+
+    [Fact]
+    public void Bookmark_AcrossParagraphs_CopyCutPartial_NeverLeavesOrphans()
+    {
+        var (d, s) = Spanning(); var ps = s.Paragraphs();
+        s.SetCaret(ps[0], 0); s.SetCaret(ps[1], 1, true);                         // la fine del segnalibro è fuori dalla copia
+        var partial = s.CopyFragment()!;
+        s.SetCaret(s.Paragraphs()[2], 5); s.PasteFragment(partial, true);
+        AssertBookmarksPaired(d); Assert.Equal(2, d.Body.Descendants<BookmarkStart>().Count());   // gli estremi cadono nel frammento ritagliato: copia con nome nuovo TableCommandTests.AssertValid(d);
+        s.SetCaret(s.Paragraphs()[0], 0); s.SetCaret(s.Paragraphs()[1], 4, true);  // tutto il segnalibro
+        var full = s.CopyFragment()!; s.SetCaret(s.Paragraphs()[^1], ParaText.Length(s.Paragraphs()[^1])); s.PasteFragment(full, true);
+        AssertBookmarksPaired(d); Assert.Equal(3, d.Body.Descendants<BookmarkStart>().Count()); TableCommandTests.AssertValid(d);
+        // taglia parziale (solo l'inizio) e incolla altrove
+        var (d2, s2) = Spanning(); var q = s2.Paragraphs();
+        s2.SetCaret(q[0], 0); s2.SetCaret(q[0], 4, true);
+        var piece = s2.CopyFragment()!; s2.DeleteSelection();
+        s2.SetCaret(s2.Paragraphs()[2], 0); s2.PasteFragment(piece, true);
+        AssertBookmarksPaired(d2); TableCommandTests.AssertValid(d2);
+    }
 }

@@ -23,6 +23,8 @@ OK    Annulla ripristina le revisioni
 OK    Rifiuta tutte
 OK    Nuovo commento con autore (1)
 OK    il testo commentato è evidenziato sul foglio
+OK    Modifica commento cambia il testo e conserva l'autore
+OK    Rispondi al commento crea una risposta collegata
 OK    Elimina commento (evidenziazione tolta)
 OK    Colore pagina applicato e disegnato
 OK    Bordi pagina: quattro lati disegnati

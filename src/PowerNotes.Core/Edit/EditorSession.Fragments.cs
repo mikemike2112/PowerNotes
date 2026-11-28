@@ -13,6 +13,7 @@ public sealed partial class EditorSession
     const string Wns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
     const string WNsUri = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
+    /// <summary>Crea la parte se manca; dopo la chiamata Footnotes non è mai null.</summary>
     FootnotesPart EnsureFootnotesPart()
     {
         var main = Doc.Pkg.MainDocumentPart!;
@@ -30,6 +31,7 @@ public sealed partial class EditorSession
         return fp;
     }
 
+    /// <summary>Crea la parte se manca; dopo la chiamata Endnotes non è mai null.</summary>
     EndnotesPart EnsureEndnotesPart()
     {
         var main = Doc.Pkg.MainDocumentPart!;
