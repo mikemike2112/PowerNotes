@@ -353,7 +353,8 @@ public partial class MainWindow
         g.Children.Add(Col(Row(new TextBlock { Text = "Spaziatura", FontSize = 12, Foreground = (Brush)FindResource("MutedBrush") }), Row(Lb("Prima:"), _spB), Row(Lb("Dopo:"), _spA)));
 
         g = Group(lay, "Sfondo pagina");
-        var sf = new StackPanel(); Small(sf, "Colore pagina", "generic", () => PageColor_Click(), "Colore di pagina (RRGGBB)"); Small(sf, "Bordi pagina", "generic", () => PageBorders_Click(), "Bordo a riquadro attorno alle pagine"); g.Children.Add(sf);
+        var sf = new StackPanel(); Small(sf, "Colore pagina", "generic", () => PageColor_Click(), "Colore di pagina (RRGGBB)"); Small(sf, "Bordi pagina", "generic", () => PageBorders_Click(), "Bordo a riquadro attorno alle pagine");
+        Small(sf, "Filigrana", "generic", () => Watermark_Click(), "Filigrana testuale (nell'intestazione), diagonale o orizzontale"); g.Children.Add(sf);
 
         // ====== Riferimenti
         var rif = NewTab("Riferimenti");
@@ -674,6 +675,13 @@ public partial class MainWindow
     {
         var cs = _s.Comments();
         ThemedDialog.Show(this, cs.Count == 0 ? "Il documento non contiene commenti." : string.Join("\n\n", cs.Select(c => (c.ParentId != null ? "    ↳ risposta di " : "") + $"{c.Author} su «{(c.Anchor.Length > 40 ? c.Anchor[..40] + "…" : c.Anchor)}»:\n{c.Text}")), "Commenti");
+    }
+
+    void Watermark_Click()
+    {
+        var d = new FormDialog(this, "Filigrana", new FormField("Testo (vuoto = rimuovi)", _s.WatermarkText() ?? ""), new FormField("Orientamento", "Diagonale", "Diagonale", "Orizzontale"));
+        if (d.ShowDialog() != true) return;
+        Do(() => _s.SetWatermark(d.Values[0], d.Values[1] == "Diagonale"));
     }
 
     void PageColor_Click()

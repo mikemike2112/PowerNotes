@@ -64,7 +64,10 @@ public static class PdfExporter
                         {
                             var style = (t.Fmt.Bold ? XFontStyleEx.Bold : XFontStyleEx.Regular) | (t.Fmt.Italic ? XFontStyleEx.Italic : XFontStyleEx.Regular);
                             var font = new XFont(t.Fmt.Font, t.Fmt.EffSize, style, new XPdfFontOptions(PdfFontEncoding.Unicode));
+                            var gs = t.Rotation != 0 ? g.Save() : null;
+                            if (gs != null) g.RotateAtTransform(t.Rotation, new XPoint(t.X + t.Width / 2, t.Baseline - t.Fmt.EffSize * 0.36));
                             g.DrawString(t.Text, font, new XSolidBrush(Col(t.Fmt.Color)), new XPoint(t.X, t.Baseline), XStringFormats.BaseLineLeft);
+                            if (gs != null) g.Restore(gs);
                             break;
                         }
                     case ShapePrim sh:

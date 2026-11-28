@@ -209,6 +209,16 @@ static class SelfTestFeatures
         ClickButton(w, "Bordi pagina"); await Idle();
         Check(s.Layout.Pages[0].Prims.OfType<LinePrim>().Count(l => l.Color == "2F5496") == 8, "Bordi pagina doppi: otto linee");
         Shot(w, Path.Combine(dir, "bordi-doppi.png"));
+        Step("Filigrana");
+        Drive(i => { Set(i[0], "BOZZA"); Set(i[1], "Diagonale"); });
+        ClickButton(w, "Filigrana"); await Idle();
+        var wmp = s.Layout.Pages[0].Prims.OfType<TextPrim>().FirstOrDefault(t => t.Text == "BOZZA");
+        Check(wmp != null && wmp.Rotation == 315, "Filigrana diagonale disegnata");
+        v.Refresh(); await Idle();
+        Shot(w, Path.Combine(dir, "filigrana.png"));
+        Drive(i => Set(i[0], ""));
+        ClickButton(w, "Filigrana"); await Idle();
+        Check(!s.Layout.Pages[0].Prims.OfType<TextPrim>().Any(t => t.Text == "BOZZA") && s.WatermarkText() == null, "Filigrana rimossa");
         Check(new FileInfo(Path.Combine(dir, "colore-bordi-pagina.png")).Length > 5000, "screenshot colore e bordi di pagina salvato");
         var docx = Path.Combine(dir, "colore-bordi-pagina.docx"); w.Doc.Save(docx);
         using (var re = WordDoc.Open(docx)) Check(new EditorSession(re).PageColor() == "FFF2CC" && new EditorSession(re).PageBorderColor() == "2F5496", "colore e bordi (doppi) sopravvivono al salvataggio");

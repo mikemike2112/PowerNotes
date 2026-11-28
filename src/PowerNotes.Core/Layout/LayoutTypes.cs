@@ -7,7 +7,7 @@ namespace PowerNotes.Core.Layout;
 
 // ---- primitive di disegno (punti, origine in alto a sinistra della pagina) ----
 public abstract class Prim { }
-public sealed class TextPrim : Prim { public double X, Baseline, Width; public string Text = ""; public RunFmt Fmt = new(); }
+public sealed class TextPrim : Prim { public double X, Baseline, Width, Rotation; public string Text = ""; public RunFmt Fmt = new(); }
 public sealed class RectPrim : Prim { public double X, Y, W, H; public string Fill = "000000"; }
 public sealed class LinePrim : Prim { public double X1, Y1, X2, Y2, Width; public string Color = "000000"; }
 /// <summary>Forma predefinita (prstGeom): riempimento e contorno opzionali.</summary>
@@ -84,6 +84,7 @@ public sealed class Page
 {
     public int Index, Number;
     public double Width, Height, MarL, MarR, MarT, MarB;
+    public int DecorCount;   // primitive di sfondo (colore, bordi) prima del contenuto: la filigrana si inserisce dopo
     public List<Prim> Prims = new();
     public List<LineBox> Lines = new();
     /// <summary>Rettangoli delle celle di tabella (per la griglia di visualizzazione).</summary>

@@ -54,6 +54,14 @@ public static class PageRenderer
 
     static void DrawText(DrawingContext dc, TextPrim t, double ppd)
     {
+        if (t.Rotation == 0) { DrawTextCore(dc, t, ppd); return; }
+        dc.PushTransform(new RotateTransform(t.Rotation, t.X + t.Width / 2, t.Baseline - t.Fmt.EffSize * 0.36));   // filigrana
+        DrawTextCore(dc, t, ppd);
+        dc.Pop();
+    }
+
+    static void DrawTextCore(DrawingContext dc, TextPrim t, double ppd)
+    {
         var f = t.Fmt; double size = f.EffSize;
         var brush = Brush(f.Color ?? "000000");
         var face = Face(f.Font, f.Bold, f.Italic);

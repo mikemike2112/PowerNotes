@@ -52,12 +52,8 @@ public sealed partial class EditorSession
         DropUnusedLinkRel(old);
     }
 
-    void DropUnusedLinkRel(string? id)
-    {
-        if (id == null) return;
-        var main = Doc.Pkg.MainDocumentPart!;
-        if (!Doc.Body.Descendants<Hyperlink>().Any(x => x.Id?.Value == id) && main.HyperlinkRelationships.Any(r => r.Id == id)) main.DeleteExternalRelationship(id);
-    }
+    // ponytail: la relazione non si cancella subito (Annulla riporta il collegamento: servirebbe ancora); le inutilizzate si tolgono nel file scritto (WordDoc.Save)
+    void DropUnusedLinkRel(string? id) { }
 
     /// <summary>Collega la selezione (o, senza selezione, inserisce <paramref name="text"/> come collegamento). Se il cursore è già in un collegamento ne cambia l'indirizzo.</summary>
     public void SetHyperlink(string target, string? text = null)

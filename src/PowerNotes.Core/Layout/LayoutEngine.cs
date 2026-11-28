@@ -268,6 +268,7 @@ public sealed class LayoutEngine
         _res.Pages.Add(_pg);
         _pageSec.Add((_pg, _sec, _secPageIdx));
         DrawPageDecor();
+        _pg.DecorCount = _pg.Prims.Count;
         double hdrH = StackHeight(BuildHF(HdrFor(_sec, _secPageIdx), _sec, 1, 1));
         double ftrH = StackHeight(BuildHF(FtrFor(_sec, _secPageIdx), _sec, 1, 1));
         _top = Math.Max(_sec.Top, hdrH > 0 ? _sec.Header + hdrH : 0);
@@ -314,9 +315,48 @@ public sealed class LayoutEngine
         Emit(t, true, left - ext, right + ext, top); Emit(bt, true, left - ext, right + ext, bottom); Emit(l, false, top, bottom, left); Emit(r, false, top, bottom, right);
     }
 
+    /// <summary>Filigrana testuale dell'intestazione (forma VML con textpath, come la crea Word): testo ruotato al centro dell'area del corpo, dietro il contenuto.
+    /// ponytail: posizione sempre centrata sul margine, dimensione adattata alla forma, colore = fillcolor mescolato al bianco secondo l'opacità; DrawingML (wps) non letto.</summary>
+    void EmitWatermarks(Page pg, SectInfo s, int idx)
+    {
+        var root = (HdrFor(s, idx) as HeaderPart)?.Header;
+        if (root == null) return;
+        int at = pg.DecorCount;
+        foreach (var shp in root.Descendants().Where(e => e.LocalName == "shape").ToList())
+        {
+            var tp = shp.ChildElements.FirstOrDefault(e => e.LocalName == "textpath");
+            string? text = tp == null ? null : Attr(tp, "string");
+            if (string.IsNullOrEmpty(text)) continue;
+            static Dictionary<string, string> Css(string? st) => (st ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':', 2)).Where(x => x.Length == 2).GroupBy(x => x[0].Trim().ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Last()[1].Trim());
+            var css = Css(Attr(shp, "style")); var tcss = Css(Attr(tp!, "style"));
+            static double Pt(string? v) { if (v == null) return 0; v = v.Trim(); double m = 1; if (v.EndsWith("pt")) v = v[..^2]; else if (v.EndsWith("in")) { v = v[..^2]; m = 72; } else if (v.EndsWith("cm")) { v = v[..^2]; m = 28.3465; } return double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d * m : 0; }
+            double w = Pt(css.GetValueOrDefault("width")), h = Pt(css.GetValueOrDefault("height"));
+            double rot = css.TryGetValue("rotation", out var rv) && double.TryParse(rv, NumberStyles.Float, CultureInfo.InvariantCulture, out var rd) ? rd : 0;
+            string font = (tcss.GetValueOrDefault("font-family") ?? "Calibri").Trim('"', '\'', ' ');
+            var fmt = new RunFmt { Font = font, Size = 100, Bold = tcss.GetValueOrDefault("font-weight") == "bold", Italic = tcss.GetValueOrDefault("font-style") == "italic" };
+            double w100 = Metrics.Width(text, fmt);
+            if (w100 <= 0) continue;
+            if (w <= 0) w = pg.Width - pg.MarL - pg.MarR;
+            double size = w / w100 * 100; if (h > 0) size = Math.Min(size, h / 0.72);
+            size = Math.Clamp(size, 6, 600);
+            fmt.Size = size;
+            string fill = Attr(shp, "fillcolor") ?? "silver";
+            string hex = fill.TrimStart('#').ToLowerInvariant() switch { "silver" => "C0C0C0", "gray" or "grey" => "808080", "black" => "000000", "red" => "FF0000", "blue" => "0000FF", "green" => "008000", var x when System.Text.RegularExpressions.Regex.IsMatch(x, "^[0-9a-f]{6}$") => x.ToUpperInvariant(), _ => "C0C0C0" };
+            double op = 1; if (shp.ChildElements.FirstOrDefault(e => e.LocalName == "fill") is { } fe && Attr(fe, "opacity") is { } ov)
+                op = ov.EndsWith('f') && double.TryParse(ov[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var o1) ? o1 / 65536 : double.TryParse(ov, NumberStyles.Float, CultureInfo.InvariantCulture, out var o2) ? o2 : 1;
+            op = Math.Clamp(op, 0, 1);
+            string Mix(int i) => ((int)Math.Round(Convert.ToInt32(hex.Substring(i, 2), 16) * op + 255 * (1 - op))).ToString("X2");
+            fmt.Color = Mix(0) + Mix(2) + Mix(4);
+            double cx = pg.MarL + (pg.Width - pg.MarL - pg.MarR) / 2, cy = pg.MarT + (pg.Height - pg.MarT - pg.MarB) / 2;
+            double tw = Metrics.Width(text, fmt);
+            pg.Prims.Insert(at++, new TextPrim { X = cx - tw / 2, Baseline = cy + size * 0.36, Width = tw, Text = text, Fmt = fmt, Rotation = ((rot % 360) + 360) % 360 });
+        }
+    }
+
     void DrawHeaderFooter(Page pg, SectInfo s, int idx, int total)
     {
         var save = _pg; _pg = pg; var saveShift = _colShift; _colShift = 0;
+        EmitWatermarks(pg, s, idx);
         var hb = BuildHF(HdrFor(s, idx), s, pg.Number, total);
         EmitStack(hb, s.Header);
         var fb = BuildHF(FtrFor(s, idx), s, pg.Number, total);

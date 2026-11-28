@@ -70,7 +70,7 @@ public sealed class WordDoc : IDisposable
         {
             using (var outMs = new MemoryStream())
             {
-                using (var clone = Pkg.Clone(outMs, true)) { clone.Save(); }
+                using (var clone = Pkg.Clone(outMs, true)) { PruneHyperlinkRelationships(clone); clone.Save(); }
                 File.WriteAllBytes(tmp, outMs.ToArray());
             }
             // verifica che il file scritto si riapra
@@ -83,11 +83,26 @@ public sealed class WordDoc : IDisposable
         Path = path; Dirty = false;
     }
 
+    /// <summary>Nel file scritto: toglie le relazioni di collegamento che nessuna parte richiama più (Annulla/Ripeti le lasciano nel documento aperto).</summary>
+    static void PruneHyperlinkRelationships(WordprocessingDocument pkg)
+    {
+        var main = pkg.MainDocumentPart!;
+        var rels = main.HyperlinkRelationships.Select(r => r.Id).ToList();
+        if (rels.Count == 0) return;
+        var xml = new List<string> { main.Document?.OuterXml ?? "" };
+        xml.AddRange(main.HeaderParts.Select(h => h.Header?.OuterXml ?? ""));
+        xml.AddRange(main.FooterParts.Select(h => h.Footer?.OuterXml ?? ""));
+        xml.Add(main.FootnotesPart?.Footnotes?.OuterXml ?? ""); xml.Add(main.EndnotesPart?.Endnotes?.OuterXml ?? "");
+        xml.Add(main.WordprocessingCommentsPart?.Comments?.OuterXml ?? "");
+        foreach (var id in rels)
+            if (!xml.Any(x => x.Contains("\"" + id + "\"", StringComparison.Ordinal))) main.DeleteExternalRelationship(id);
+    }
+
     public byte[] ToBytes()
     {
         Pkg.Save();
         using var outMs = new MemoryStream();
-        using (var clone = Pkg.Clone(outMs, true)) { clone.Save(); }
+        using (var clone = Pkg.Clone(outMs, true)) { PruneHyperlinkRelationships(clone); clone.Save(); }
         return outMs.ToArray();
     }
 

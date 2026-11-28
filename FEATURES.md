@@ -150,7 +150,7 @@ Inventario ricavato dal vero Word con UI Automation (`tools/inventory-ribbon.ps1
 
 ### Sfondo pagina
 - [x] **P2** Bordi pagina... — riquadro singolo o doppio (colore, spessore, distanza, da pagina o da testo) su tutte le sezioni, disegnato a schermo e in PDF — test Core + validatore
-- [ ] **P2** Filigrana
+- [x] **P2** Filigrana — testo grigio chiaro diagonale o orizzontale (forma VML textpath come Word) in tutte le intestazioni, dietro il testo, a schermo, in PDF e in stampa; lettura delle filigrane di Word — test Core + validatore
 - [x] **P2** Colore pagina — w:background + displayBackgroundShape, disegnato a schermo e in PDF — test Core + validatore
 
 ## Scheda Layout

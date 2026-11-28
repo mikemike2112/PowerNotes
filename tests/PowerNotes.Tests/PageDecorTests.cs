@@ -65,4 +65,38 @@ public class PageDecorTests
         d.Touched();
         Assert.Equal(8, d.Layout().Pages[0].Prims.OfType<LinePrim>().Count(l => l.Color == "00AA00"));
     }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void Watermark_Drawn_Rotated_BehindText_RoundTrips_Removes(bool diagonal)
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("corpo del documento"); s.SetHeaderFooter(true, "Testata", Align.Left, PageNumFormat.None);
+        s.SetWatermark("BOZZA", diagonal);
+        Assert.Equal("BOZZA", s.WatermarkText());
+        var pg = d.Layout().Pages[0];
+        var wm = pg.Prims.OfType<TextPrim>().Single(t => t.Text == "BOZZA");
+        Assert.Equal(diagonal ? 315.0 : 0.0, wm.Rotation);
+        Assert.True(wm.Fmt.Size > 50 && wm.Width > 150, $"dimensione {wm.Fmt.Size}, larghezza {wm.Width}");
+        Assert.NotEqual("000000", wm.Fmt.Color);                                                   // grigio chiaro
+        Assert.True(pg.Prims.IndexOf(wm) < pg.Prims.OfType<TextPrim>().Where(t => t.Text == "corpo").Select(t => pg.Prims.IndexOf(t)).First(), "la filigrana sta dietro il testo");
+        Assert.Contains(pg.Lines, l => l.Segs.Any(x => x.Text.Contains("Testata")));              // l'intestazione resta
+        _ = PowerNotes.Core.Pdf.PdfExporter.Export(d.Layout());
+        TableCommandTests.AssertValid(d);
+        using (var d2 = Reopen(d)) { var s2 = new EditorSession(d2); Assert.Equal("BOZZA", s2.WatermarkText()); Assert.Contains(d2.Layout().Pages[0].Prims.OfType<TextPrim>(), t => t.Text == "BOZZA"); }
+        Assert.True(s.Undo()); Assert.Null(s.WatermarkText());
+        s.Redo(); s.SetWatermark("");
+        Assert.Null(s.WatermarkText()); Assert.DoesNotContain(d.Layout().Pages[0].Prims.OfType<TextPrim>(), t => t.Text == "BOZZA");
+        Assert.Contains(d.Layout().Pages[0].Lines, l => l.Segs.Any(x => x.Text.Contains("Testata")));
+        TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void Watermark_CreatesHeader_WhenMissing_AndRejectsTooLong()
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        s.Type("x"); s.SetWatermark("RISERVATO");
+        Assert.Contains(d.Layout().Pages[0].Prims.OfType<TextPrim>(), t => t.Text == "RISERVATO");
+        Assert.Throws<ArgumentException>(() => s.SetWatermark(new string('a', 61)));
+        TableCommandTests.AssertValid(d);
+    }
 }

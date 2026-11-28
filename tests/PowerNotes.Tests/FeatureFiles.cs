@@ -16,6 +16,7 @@ static class FeatureFiles
         s.SetCaret(par, 4); s.SetCaret(par, 7, true); s.InsertComment("commento", "Tester");
         s.EditComment(s.Comments()[0].Id, "commento modificato"); s.ReplyToComment(s.Comments()[0].Id, "risposta", "Altro");
         s.SetPageColor("FFF2CC"); s.SetPageBorders("2F5496", 1.5, 24, false);
+        s.SetWatermark("BOZZA", true);
         d.Body.PrependChild(new Paragraph($"<w:p {Wn}><w:r><w:t>ab</w:t></w:r><w:ins w:id=\"501\" w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"><w:r><w:t>NEW</w:t></w:r></w:ins><w:del w:id=\"502\" w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"><w:r><w:delText>OLD</w:delText></w:r></w:del></w:p>"));
         if (accept) s.AcceptAllRevisions(); else s.RejectAllRevisions();
         var q = s.Paragraphs()[1]; s.SetCaret(q, 0); s.SetCaret(q, ParaText.Length(q), true);

@@ -51,9 +51,9 @@ public class InsertCommandTests
         s.SetCaret(p, 1);
         s.SetHyperlink("mailto:x@example.org");
         Assert.Equal("mailto:x@example.org", s.HyperlinkAt());
-        Assert.Single(d.Pkg.MainDocumentPart!.HyperlinkRelationships);   // la vecchia relazione e' stata tolta
+        { var pa = Path.Combine(Path.GetTempPath(), "pn-hlc-" + Guid.NewGuid().ToString("N") + ".docx"); try { d.Save(pa); using var r0 = WordDoc.Open(pa); Assert.Single(r0.Pkg.MainDocumentPart!.HyperlinkRelationships); } finally { File.Delete(pa); } }   // nel file scritto la vecchia relazione non c'è
         Assert.True(s.RemoveHyperlink());
-        Assert.Empty(d.Body.Descendants<Hyperlink>()); Assert.Empty(d.Pkg.MainDocumentPart.HyperlinkRelationships);
+        Assert.Empty(d.Body.Descendants<Hyperlink>());
         Assert.False(s.FormatAtCaret().Underline);
         Assert.Equal("abc def", AllText(d));
         Assert.False(s.RemoveHyperlink());
@@ -324,5 +324,24 @@ public class InsertCommandTests
         TableCommandTests.AssertValid(d);
         s.ClearFormatting();
         TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void Hyperlink_RemoveThenUndo_KeepsRelationship_AndSavedFileDropsUnusedOnes()
+    {
+        var (d, s) = NewDoc();
+        s.Type("vai al sito"); var p = s.Paragraphs()[0];
+        s.SetCaret(p, 7); s.SetCaret(p, 11, true); s.SetHyperlink("example.com/a");
+        s.SetCaret(p, 8); Assert.True(s.RemoveHyperlink());
+        Assert.True(s.Undo());                                                  // il collegamento torna: la sua relazione deve esistere ancora
+        TableCommandTests.AssertValid(d);
+        Assert.True(s.Redo());                                                  // di nuovo rimosso: nel file scritto la relazione inutilizzata non c'è
+        var path = Path.Combine(Path.GetTempPath(), "pn-hl-" + Guid.NewGuid().ToString("N") + ".docx");
+        try { d.Save(path); using var r = WordDoc.Open(path); Assert.Empty(r.Pkg.MainDocumentPart!.HyperlinkRelationships); }
+        finally { File.Delete(path); }
+        s.Undo();
+        var path2 = Path.Combine(Path.GetTempPath(), "pn-hl2-" + Guid.NewGuid().ToString("N") + ".docx");
+        try { d.Save(path2); using var r = WordDoc.Open(path2); Assert.Single(r.Pkg.MainDocumentPart!.HyperlinkRelationships); }
+        finally { File.Delete(path2); }
     }
 }

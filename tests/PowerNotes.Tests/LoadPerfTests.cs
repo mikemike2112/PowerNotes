@@ -51,6 +51,7 @@ public class LoadPerfTests(ITestOutputHelper log)
         log.WriteLine($"5 caratteri con layout: {sw.ElapsedMilliseconds} ms"); sw.Restart();
         s.MoveVertical(1, false); s.MoveHorizontal(1, false);
         log.WriteLine($"frecce: {sw.ElapsedMilliseconds} ms"); sw.Restart();
+        var __t = Stopwatch.StartNew(); int __n = 0; foreach (var q in s.Paragraphs()) __n += q.OuterXml.Length; log.WriteLine($"OuterXml di tutti i paragrafi: {__t.ElapsedMilliseconds} ms ({__n})"); __t.Restart(); _ = s.Paragraphs(); log.WriteLine($"Paragraphs(): {__t.ElapsedMilliseconds} ms"); __t.Restart(); foreach (var q in s.Paragraphs()) _ = PowerNotes.Core.Model.ParaText.Leaves(q); log.WriteLine($"Leaves di tutti: {__t.ElapsedMilliseconds} ms"); sw.Restart();
         s.Stats(); log.WriteLine($"conteggio parole: {sw.ElapsedMilliseconds} ms"); sw.Restart();
         s.ReplaceAll("Paragrafo", "Par", false); log.WriteLine($"Sostituisci tutto: {sw.ElapsedMilliseconds} ms"); sw.Restart();
         var path = Path.Combine(Path.GetTempPath(), "pn-load-" + Guid.NewGuid().ToString("N") + ".docx");
