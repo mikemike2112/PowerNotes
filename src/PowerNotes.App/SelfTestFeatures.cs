@@ -197,6 +197,11 @@ static class SelfTestFeatures
 
         Step("Colore e Bordi di pagina + screenshot");
         w.SelectTab("Layout"); await Idle();
+        foreach (var nm in new[] { "Colore pagina", "Bordi pagina", "Filigrana" })
+        {
+            var bb = Find<ButtonBase>(w, x => System.Windows.Automation.AutomationProperties.GetName(x) == nm);
+            Check(bb is Button && bb is not ToggleButton, $"'{nm}' è un pulsante normale (non una casella)");
+        }
         Drive(i => Set(i[0], "FFF2CC"));
         ClickButton(w, "Colore pagina"); await Idle();
         Check(s.PageColor() == "FFF2CC" && s.Layout.Pages[0].Prims.OfType<RectPrim>().Any(r => r.Fill == "FFF2CC"), "Colore pagina applicato e disegnato");

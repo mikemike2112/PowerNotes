@@ -321,11 +321,11 @@ public partial class MainWindow
         Large(g, "Tabella", "table", () => InsertTable_Click(this, new RoutedEventArgs()));
         g = Group(ins, "Illustrazioni");
         Large(g, "Immagini", "image", () => InsertImage_Click(this, new RoutedEventArgs()));
-        var il = new StackPanel(); Small(il, "Forme", "generic", () => Shape_Click(), "Forme: rettangolo, ellisse, triangolo, freccia, stella…"); Small(il, "Icone", "generic", () => Icon_Click(), "Icone: inserisce un'icona come immagine"); g.Children.Add(il);
+        var il = new StackPanel(); Small(il, "Forme", "shapes", () => Shape_Click(), "Forme: rettangolo, ellisse, triangolo, freccia, stella…"); Small(il, "Icone", "star", () => Icon_Click(), "Icone: inserisce un'icona come immagine"); g.Children.Add(il);
         g = Group(ins, "Collegamenti");
-        var lk = new StackPanel(); Small(lk, "Collegamento", "generic", () => Link_Click(), "Collegamento: indirizzo web, e-mail o segnalibro (Ctrl+clic per aprirlo)"); Small(lk, "Segnalibro", "generic", () => Bookmark_Click(), "Segnalibro: aggiungi, vai a, elimina"); Small(lk, "Commento", "generic", () => Comment_Click(), "Commento sulla selezione"); g.Children.Add(lk);
+        var lk = new StackPanel(); Small(lk, "Collegamento", "link", () => Link_Click(), "Collegamento: indirizzo web, e-mail o segnalibro (Ctrl+clic per aprirlo)"); Small(lk, "Segnalibro", "bookmark", () => Bookmark_Click(), "Segnalibro: aggiungi, vai a, elimina"); Small(lk, "Commento", "comment", () => Comment_Click(), "Commento sulla selezione"); g.Children.Add(lk);
         g = Group(ins, "Testo");
-        var tx = new StackPanel(); Small(tx, "Data e ora", "generic", () => DateTime_Click(), "Data e ora: inserisce la data/ora corrente come testo"); Small(tx, "Simbolo", "generic", () => Symbol_Click(), "Simbolo: inserisce un carattere speciale"); g.Children.Add(tx);
+        var tx = new StackPanel(); Small(tx, "Data e ora", "datetime", () => DateTime_Click(), "Data e ora: inserisce la data/ora corrente come testo"); Small(tx, "Simbolo", "symbol", () => Symbol_Click(), "Simbolo: inserisce un carattere speciale"); g.Children.Add(tx);
         g = Group(ins, "Intestazione e piè di pagina");
         var hf = new StackPanel();
         Small(hf, "Intestazione", "header", () => HeaderFooter(true)); Small(hf, "Piè di pagina", "footer", () => HeaderFooter(false));
@@ -341,7 +341,7 @@ public partial class MainWindow
         MenuBtn(g, "Colonne", "columns", true, ("Una", () => Do(() => _s.SetColumns(1))), ("Due", () => Do(() => _s.SetColumns(2))), ("Tre", () => Do(() => _s.SetColumns(3))));
         var ro = new StackPanel();
         MenuBtn(ro, "Interruzioni", "breaks", false, ("Interruzione di pagina", () => Do(() => _s.InsertPageBreak())), ("Sezione: pagina successiva", () => Do(() => _s.InsertSectionBreak(false))), ("Sezione: continua", () => Do(() => _s.InsertSectionBreak(true))));
-        MenuBtn(ro, "Numeri di riga", "generic", false, ("Nessuno", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.None))), ("Continui", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.Continuous))), ("Riavvia a ogni pagina", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.RestartPage))), ("Riavvia a ogni sezione", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.RestartSection)))); g.Children.Add(ro);
+        MenuBtn(ro, "Numeri di riga", "linenum", false, ("Nessuno", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.None))), ("Continui", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.Continuous))), ("Riavvia a ogni pagina", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.RestartPage))), ("Riavvia a ogni sezione", () => Do(() => _s.SetLineNumbers(EditorSession.LineNumMode.RestartSection)))); g.Children.Add(ro);
         g = Group(lay, "Paragrafo", () => ParaDialog_Click(this, new RoutedEventArgs()));
         TextBox Num(string tip) { var t = new TextBox { Width = 58, Height = 22, ToolTip = tip, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 1, 2, 1) }; System.Windows.Automation.AutomationProperties.SetName(t, tip); return t; }
         _indL = Num("Rientro a sinistra (cm)"); _indR = Num("Rientro a destra (cm)"); _spB = Num("Spaziatura prima (pt)"); _spA = Num("Spaziatura dopo (pt)");
@@ -353,37 +353,37 @@ public partial class MainWindow
         g.Children.Add(Col(Row(new TextBlock { Text = "Spaziatura", FontSize = 12, Foreground = (Brush)FindResource("MutedBrush") }), Row(Lb("Prima:"), _spB), Row(Lb("Dopo:"), _spA)));
 
         g = Group(lay, "Sfondo pagina");
-        var sf = new StackPanel(); Small(sf, "Colore pagina", "generic", () => PageColor_Click(), "Colore di pagina (RRGGBB)"); Small(sf, "Bordi pagina", "generic", () => PageBorders_Click(), "Bordo a riquadro attorno alle pagine");
-        Small(sf, "Filigrana", "generic", () => Watermark_Click(), "Filigrana testuale (nell'intestazione), diagonale o orizzontale"); g.Children.Add(sf);
+        var sf = new StackPanel(); Small(sf, "Colore pagina", "pagecolor", () => PageColor_Click(), "Colore di pagina (RRGGBB)"); Small(sf, "Bordi pagina", "pageborder", () => PageBorders_Click(), "Bordo a riquadro attorno alle pagine");
+        Small(sf, "Filigrana", "watermark", () => Watermark_Click(), "Filigrana testuale (nell'intestazione), diagonale o orizzontale"); g.Children.Add(sf);
 
         // ====== Riferimenti
         var rif = NewTab("Riferimenti");
         g = Group(rif, "Note a piè di pagina");
         Large(g, "Inserisci nota a piè di pagina", "footnote", () => InsertFootnote_Click());
-        var nt = new StackPanel(); Small(nt, "Inserisci nota di chiusura", "generic", () => InsertEndnote_Click()); Small(nt, "Nota successiva", "generic", () => Do(() => { if (!_s.NextNote()) ThemedDialog.Show(this, "Il documento non contiene note.", "Nota successiva"); }), "Va al richiamo di nota successivo"); g.Children.Add(nt);
+        var nt = new StackPanel(); Small(nt, "Inserisci nota di chiusura", "footnote", () => InsertEndnote_Click()); Small(nt, "Nota successiva", "next", () => Do(() => { if (!_s.NextNote()) ThemedDialog.Show(this, "Il documento non contiene note.", "Nota successiva"); }), "Va al richiamo di nota successivo"); g.Children.Add(nt);
 
         // ====== Revisione
         var rev = NewTab("Revisione");
         g = Group(rev, "Strumenti di correzione");
-        Large(g, "Conteggio parole", "generic", () => WordCount_Click(), "Conteggio parole: parole, caratteri, paragrafi, pagine (della selezione se presente)");
+        Large(g, "Conteggio parole", "wordcount", () => WordCount_Click(), "Conteggio parole: parole, caratteri, paragrafi, pagine (della selezione se presente)");
         g = Group(rev, "Commenti");
         var cmb = new StackPanel();
-        Small(cmb, "Nuovo commento", "generic", () => Comment_Click(), "Nuovo commento sulla selezione (o sul cursore)");
-        Small(cmb, "Modifica commento", "generic", () => EditComment_Click(), "Modifica il testo del commento sul cursore");
-        Small(cmb, "Rispondi al commento", "generic", () => ReplyComment_Click(), "Risponde al commento sul cursore");
-        Small(cmb, "Elimina commento", "generic", () => Do(() => { if (!_s.DeleteComment()) ThemedDialog.Show(this, "Nessun commento sul cursore o nella selezione.", "Commenti"); }), "Elimina il commento sul cursore");
-        Small(cmb, "Mostra commenti", "generic", () => ShowComments_Click(), "Elenca i commenti del documento");
+        Small(cmb, "Nuovo commento", "comment", () => Comment_Click(), "Nuovo commento sulla selezione (o sul cursore)");
+        Small(cmb, "Modifica commento", "cmtedit", () => EditComment_Click(), "Modifica il testo del commento sul cursore");
+        Small(cmb, "Rispondi al commento", "cmtreply", () => ReplyComment_Click(), "Risponde al commento sul cursore");
+        Small(cmb, "Elimina commento", "cmtdel", () => Do(() => { if (!_s.DeleteComment()) ThemedDialog.Show(this, "Nessun commento sul cursore o nella selezione.", "Commenti"); }), "Elimina il commento sul cursore");
+        Small(cmb, "Mostra commenti", "comment", () => ShowComments_Click(), "Elenca i commenti del documento");
         g.Children.Add(cmb);
         g = Group(rev, "Rilevamento modifiche");
         var rv1 = new StackPanel();
-        Small(rv1, "Accetta", "generic", () => Do(() => { if (!_s.AcceptRevisionsAtSelection()) ThemedDialog.Show(this, "Nessuna modifica rilevata sul cursore o nella selezione.", "Revisione"); }), "Accetta la modifica sul cursore o quelle nella selezione");
-        Small(rv1, "Rifiuta", "generic", () => Do(() => { if (!_s.RejectRevisionsAtSelection()) ThemedDialog.Show(this, "Nessuna modifica rilevata sul cursore o nella selezione.", "Revisione"); }), "Rifiuta la modifica sul cursore o quelle nella selezione");
-        Small(rv1, "Precedente", "generic", () => Do(() => { if (!_s.GoToRevision(false)) ThemedDialog.Show(this, "Nessuna modifica precedente.", "Revisione"); }), "Modifica precedente");
-        Small(rv1, "Successiva", "generic", () => Do(() => { if (!_s.GoToRevision(true)) ThemedDialog.Show(this, "Nessuna modifica successiva.", "Revisione"); }), "Modifica successiva");
+        Small(rv1, "Accetta", "accept", () => Do(() => { if (!_s.AcceptRevisionsAtSelection()) ThemedDialog.Show(this, "Nessuna modifica rilevata sul cursore o nella selezione.", "Revisione"); }), "Accetta la modifica sul cursore o quelle nella selezione");
+        Small(rv1, "Rifiuta", "reject", () => Do(() => { if (!_s.RejectRevisionsAtSelection()) ThemedDialog.Show(this, "Nessuna modifica rilevata sul cursore o nella selezione.", "Revisione"); }), "Rifiuta la modifica sul cursore o quelle nella selezione");
+        Small(rv1, "Precedente", "prev", () => Do(() => { if (!_s.GoToRevision(false)) ThemedDialog.Show(this, "Nessuna modifica precedente.", "Revisione"); }), "Modifica precedente");
+        Small(rv1, "Successiva", "next", () => Do(() => { if (!_s.GoToRevision(true)) ThemedDialog.Show(this, "Nessuna modifica successiva.", "Revisione"); }), "Modifica successiva");
         g.Children.Add(rv1);
         var rv = new StackPanel();
-        Small(rv, "Accetta tutte le modifiche", "generic", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.AcceptAllRevisions(); }), "Accetta tutte le modifiche rilevate (testo inserito/cancellato, formato)");
-        Small(rv, "Rifiuta tutte le modifiche", "generic", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.RejectAllRevisions(); }), "Rifiuta tutte le modifiche rilevate");
+        Small(rv, "Accetta tutte le modifiche", "acceptall", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.AcceptAllRevisions(); }), "Accetta tutte le modifiche rilevate (testo inserito/cancellato, formato)");
+        Small(rv, "Rifiuta tutte le modifiche", "rejectall", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.RejectAllRevisions(); }), "Rifiuta tutte le modifiche rilevate");
         g.Children.Add(rv);
 
         // ====== Visualizza
