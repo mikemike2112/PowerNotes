@@ -1,0 +1,88 @@
+using DocumentFormat.OpenXml.Wordprocessing;
+using PowerNotes.Core.Edit;
+using PowerNotes.Core.Model;
+
+namespace PowerNotes.Tests;
+
+public class RevisionTests
+{
+    const string W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    const string A = "w:id=\"{0}\" w:author=\"x\" w:date=\"2020-01-01T00:00:00Z\"";
+
+    static (WordDoc d, EditorSession s) Make(params string[] paras)
+    {
+        var (d, s) = TableCommandTests.NewDoc();
+        var first = d.Body.Elements<Paragraph>().First();
+        foreach (var x in paras) first.InsertBeforeSelf(new Paragraph(x.Replace("<w:p>", $"<w:p {W}>")));
+        first.Remove(); d.Touched();
+        return (d, new EditorSession(d));
+    }
+    static string Texts(EditorSession s) => string.Join("|", s.Paragraphs().Select(ParaText.Text));
+
+    [Fact]
+    public void Accept_And_Reject_InsDel_Text()
+    {
+        string p = $"<w:p><w:r><w:t>ab</w:t></w:r><w:ins {string.Format(A, 1)}><w:r><w:t>NEW</w:t></w:r></w:ins><w:del {string.Format(A, 2)}><w:r><w:delText>OLD</w:delText></w:r></w:del></w:p>";
+        var (d, s) = Make(p);
+        Assert.Equal(2, s.RevisionCount());
+        Assert.Equal("abNEW", Texts(s));
+        s.AcceptAllRevisions();
+        Assert.Equal("abNEW", Texts(s)); Assert.Equal(0, s.RevisionCount());
+        Assert.DoesNotContain("OLD", d.Body.OuterXml);
+        TableCommandTests.AssertValid(d);
+        Assert.True(s.Undo()); Assert.Equal(2, s.RevisionCount());
+        s.RejectAllRevisions();
+        Assert.Equal("abOLD", Texts(s)); Assert.Equal(0, s.RevisionCount());
+        Assert.DoesNotContain("delText", d.Body.OuterXml);
+        TableCommandTests.AssertValid(d);
+    }
+
+    [Fact]
+    public void ParagraphMark_Deleted_Accept_Merges_Reject_Keeps()
+    {
+        string p1 = $"<w:p><w:pPr><w:rPr><w:del {string.Format(A, 1)}/></w:rPr></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>", p2 = "<w:p><w:r><w:t>due</w:t></w:r></w:p>";
+        var (d, s) = Make(p1, p2);
+        s.AcceptAllRevisions(); Assert.Equal("unodue", Texts(s)); TableCommandTests.AssertValid(d);
+        var (d2, s2) = Make(p1, p2);
+        s2.RejectAllRevisions(); Assert.Equal("uno|due", Texts(s2)); TableCommandTests.AssertValid(d2);
+    }
+
+    [Fact]
+    public void ParagraphMark_Inserted_Reject_Merges()
+    {
+        string p1 = "<w:p><w:r><w:t>uno</w:t></w:r></w:p>", p2 = $"<w:p><w:pPr><w:rPr><w:ins {string.Format(A, 1)}/></w:rPr></w:pPr><w:ins {string.Format(A, 2)}><w:r><w:t>X</w:t></w:r></w:ins></w:p>", p3 = "<w:p><w:r><w:t>tre</w:t></w:r></w:p>";
+        var (d, s) = Make(p1, p2, p3);
+        s.RejectAllRevisions(); Assert.Equal("uno|tre", Texts(s)); TableCommandTests.AssertValid(d);
+        var (d2, s2) = Make(p1, p2, p3);
+        s2.AcceptAllRevisions(); Assert.Equal("uno|X|tre", Texts(s2)); TableCommandTests.AssertValid(d2);
+    }
+
+    [Fact]
+    public void FormatChange_Reject_Restores_Accept_Keeps()
+    {
+        string p = $"<w:p><w:r><w:rPr><w:b/><w:rPrChange {string.Format(A, 1)}><w:rPr><w:i/></w:rPr></w:rPrChange></w:rPr><w:t>ab</w:t></w:r></w:p>";
+        var (d, s) = Make(p);
+        s.RejectAllRevisions();
+        Assert.Contains("<w:i", d.Body.OuterXml); Assert.DoesNotContain("<w:b", d.Body.OuterXml.Replace("<w:body", "").Replace("<w:br", ""));
+        TableCommandTests.AssertValid(d);
+        var (d2, s2) = Make(p);
+        s2.AcceptAllRevisions();
+        Assert.Contains("<w:b", d2.Body.OuterXml); Assert.DoesNotContain("rPrChange", d2.Body.OuterXml);
+        TableCommandTests.AssertValid(d2);
+    }
+
+    [Fact]
+    public void Corpus_TrackChanges_BothWays_Valid()
+    {
+        var path = Path.Combine(TestPaths.Corpus, "track-changes.docx");
+        foreach (bool acc in new[] { true, false })
+        {
+            using var d = WordDoc.Open(path); var s = new EditorSession(d);
+            Assert.True(s.RevisionCount() > 0);
+            if (acc) s.AcceptAllRevisions(); else s.RejectAllRevisions();
+            Assert.Equal(0, s.RevisionCount());
+            TableCommandTests.AssertValid(d);
+            Assert.Contains(acc ? "Testo inserito" : "Testo originale", Texts(s));
+        }
+    }
+}

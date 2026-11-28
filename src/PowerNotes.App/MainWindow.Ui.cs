@@ -356,6 +356,14 @@ public partial class MainWindow
         Large(g, "Inserisci nota a piè di pagina", "footnote", () => InsertFootnote_Click());
         var nt = new StackPanel(); Small(nt, "Inserisci nota di chiusura", "generic", () => InsertEndnote_Click()); Small(nt, "Nota successiva", "generic", () => Do(() => { if (!_s.NextNote()) ThemedDialog.Show(this, "Il documento non contiene note.", "Nota successiva"); }), "Va al richiamo di nota successivo"); g.Children.Add(nt);
 
+        // ====== Revisione
+        var rev = NewTab("Revisione");
+        g = Group(rev, "Rilevamento modifiche");
+        var rv = new StackPanel();
+        Small(rv, "Accetta tutte le modifiche", "generic", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.AcceptAllRevisions(); }), "Accetta tutte le modifiche rilevate (testo inserito/cancellato, formato)");
+        Small(rv, "Rifiuta tutte le modifiche", "generic", () => Do(() => { if (_s.RevisionCount() == 0) ThemedDialog.Show(this, "Il documento non contiene modifiche rilevate.", "Revisione"); else _s.RejectAllRevisions(); }), "Rifiuta tutte le modifiche rilevate");
+        g.Children.Add(rv);
+
         // ====== Visualizza
         var vw = NewTab("Visualizza");
         g = Group(vw, "Visualizzazioni");
