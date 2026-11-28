@@ -183,9 +183,10 @@ static class SelfTestFeatures
         ClickButton(w, "Nuovo commento"); await Idle();
         var cs = s.Comments();
         Check(cs.Count == 1 && cs[0].Author == "Tester" && cs[0].Text == "Controlla qui" && cs[0].Anchor == "ab", $"Nuovo commento con autore ({cs.Count})");
+        Check(s.Layout.Pages[0].Prims.OfType<RectPrim>().Any(r => r.Fill == "FFE9A8"), "il testo commentato è evidenziato sul foglio");
         s.SetCaret(s.Paragraphs()[0], 1); await Idle();
         ClickButton(w, "Elimina commento"); await Idle();
-        Check(s.Comments().Count == 0, "Elimina commento");
+        Check(s.Comments().Count == 0 && !s.Layout.Pages[0].Prims.OfType<RectPrim>().Any(r => r.Fill == "FFE9A8"), "Elimina commento (evidenziazione tolta)");
 
         Step("Colore e Bordi di pagina + screenshot");
         w.SelectTab("Layout"); await Idle();
